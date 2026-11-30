@@ -60,18 +60,21 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
   // ฟอร์มที่เกี่ยวกับธุรกิจนี้ (หรือส่วนกลาง) ที่ยังเปิดใช้ — เรียงตาม sort_order
   const periodForms = useMemo(() => (dataForms || []).filter((f) => f.active !== false && (!f.businessId || f.businessId === activeBusinessId)).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)), [dataForms, activeBusinessId]);
   const loadSubmissions = async (cfg = utilCfg) => {
-    const rows = await ops.dataSubmission.listByPeriod(year, month);
-    const m = {}; rows.forEach((s) => { m[s.formId] = s; });
     // ฟอร์มที่มีตารางแบบ Excel + ฟอร์มที่ใช้คิดสาธารณูปโภค → โหลดทุกเดือน ปีก่อน-ปีนี้-ปีหน้า เพื่อหา "ยอดล่าสุดที่มี"
     const utilIds = new Set(utilityFormIds(cfg));
     const ledgerForms = periodForms.filter((f) => utilIds.has(f.id) || normalizeFields(f.fields).some(isLedgerTable));
     const hist = {};
-    await Promise.all(ledgerForms.map(async (f) => {
-      const list = await ops.dataSubmission.listByFormYears(f.id, [year - 1, year, year + 1]);
-      hist[f.id] = list.map((x) => ({ year: x.periodYear, month: x.periodMonth, answers: x.answers, status: x.status, updatedAt: x.updatedAt }));
-    }));
-    // รายการหักของพูลคอมงวดอื่น (ทุกธุรกิจ) ที่ระบุที่มา (srcKey@srcPeriod) → เตือนตัวเลขที่เคยใช้แล้ว
-    const pools = await ops.commission.listDeductionSources();
+    // 3 อย่างไม่ขึ้นต่อกัน → ยิงพร้อมกัน (เดิมรอทีละอัน)
+    const [rows, , pools] = await Promise.all([
+      ops.dataSubmission.listByPeriod(year, month),
+      Promise.all(ledgerForms.map(async (f) => {
+        const list = await ops.dataSubmission.listByFormYears(f.id, [year - 1, year, year + 1]);
+        hist[f.id] = list.map((x) => ({ year: x.periodYear, month: x.periodMonth, answers: x.answers, status: x.status, updatedAt: x.updatedAt }));
+      })),
+      // รายการหักของพูลคอมงวดอื่น (ทุกธุรกิจ) ที่ระบุที่มา (srcKey@srcPeriod) → เตือนตัวเลขที่เคยใช้แล้ว
+      ops.commission.listDeductionSources(),
+    ]);
+    const m = {}; rows.forEach((s) => { m[s.formId] = s; });
     const used = {};
     pools.forEach((pl) => {
       if (pl.businessId === activeBusinessId && pl.periodYear === year && pl.periodMonth === month) return; // งวดนี้เอง = "ใส่แล้ว" ไม่ใช่ "เคยใช้"
@@ -92,10 +95,22 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
     let cancelled = false;
     setLoading(true);
     (async () => {
-      const settings = await ops.commission.getSettings(activeBusinessId);
-      const cfg = settings?.utility && Object.keys(settings.utility).length ? settings.utility : null;
-      const [pool, pe, subs, p2row, p2cfg] = await Promise.all([ops.commission.getByPeriod(activeBusinessId, year, month), loadPayrollExcess(), loadSubmissions(cfg), ops.pool2.get(year, month), ops.pool2.getConfig()]);
+      // ยิงพร้อมกันทั้งหมด — มีแค่ข้อมูลฟอร์มที่ต้องรู้ตั้งค่าสาธารณูปโภคก่อน จึงต่อท้ายตั้งค่าตัวเดียว
+      // พูลเดือนก่อนดึงมาเผื่อไว้เลย (ใช้ตอนงวดนี้ยังไม่บันทึก) ไม่ต้องรออีกรอบ
+      const prev = month === 1 ? { y: year - 1, m: 12 } : { y: year, m: month - 1 };
+      const cfgOf = (st) => (st?.utility && Object.keys(st.utility).length ? st.utility : null);
+      const settingsP = ops.commission.getSettings(activeBusinessId);
+      const [settings, pool, pe, subs, p2row, p2cfg, prevPoolEarly] = await Promise.all([
+        settingsP,
+        ops.commission.getByPeriod(activeBusinessId, year, month),
+        loadPayrollExcess(),
+        settingsP.then((st) => loadSubmissions(cfgOf(st))),
+        ops.pool2.get(year, month),
+        ops.pool2.getConfig(),
+        ops.commission.getByPeriod(activeBusinessId, prev.y, prev.m),
+      ]);
       if (cancelled) return;
+      const cfg = cfgOf(settings);
       setPool2Row(p2row); setPool2Cfg(p2cfg);
       setUtilCfg(cfg);
       const fixed = Array.isArray(settings?.fixedDeductions) ? settings.fixedDeductions : [];
@@ -129,9 +144,7 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
         setPosProfit(pool?.posProfit ? pool.posProfit : ''); setPosItems(Array.isArray(pool?.posItems) ? pool.posItems : []); setPosImport(pool?.posImport || null);
         setNote(pool?.note || ''); setSavedAt(null); setSaved2({});
         // เดือนใหม่ที่ยังไม่เคยบันทึก → ดึง "รายการหัก" จากเดือนก่อนหน้ามาตั้งต้น (รายการเหมือนเดิม เปลี่ยนแค่ตัวเลข)
-        const prev = month === 1 ? { y: year - 1, m: 12 } : { y: year, m: month - 1 };
-        const prevPool = await ops.commission.getByPeriod(activeBusinessId, prev.y, prev.m);
-        if (cancelled) return;
+        const prevPool = prevPoolEarly;
         // รายการหักประจำ (ช้อนส้อม ฯลฯ) เติมยอดให้เลย กันลืม · รายการอื่นจากเดือนก่อนดึงแค่ชื่อ (ยอดเว้นว่าง)
         const carry = manualOnly(prevPool?.deductions).filter((d) => !isFixed(d.label));
         const next = [

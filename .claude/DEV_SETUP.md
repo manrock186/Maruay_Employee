@@ -144,6 +144,14 @@ src/
                   **ไม่มีหน้าไหน import หน้าอื่น และไม่มีหน้าไหน import App.jsx**
 ```
 
+## ความเร็วการโหลด — กติกา (2026-11-30)
+- **ห้าม `employees select('*')` ในเส้นทางโหลดหลัก** — ใช้ `EMPLOYEE_LITE_COLUMNS` (`lib/employeeColumns.js`) · รูปมาเบื้องหลังด้วย `fillMissing`
+- **เพิ่มคอลัมน์ใหม่ใน employees → เพิ่มชื่อใน `EMPLOYEE_LITE_COLUMNS`** (ลืม = ไม่พัง แต่คอลัมน์นั้นมาช้า ตามรอบรูป)
+- ชื่อใน list ต้องมีจริงใน DB — PostgREST ตอบ 400 ทั้ง query ถ้ามีคอลัมน์ที่ไม่มี → พนักงานไม่ขึ้นทั้งแอป
+- ฟอร์มพนักงานส่ง photo ผ่าน `photoPatch` เท่านั้น (กันรูปถูกลบตอนรูปยังโหลดไม่เสร็จ)
+- query ที่ไม่ขึ้นต่อกันในหน้าเดียว → `Promise.all` เสมอ (PayrollPage/CommissionPage เป็นตัวอย่าง)
+- `vercel.json` cache `/assets/*` 1 ปี — ห้ามวางไฟล์ที่ไม่มี hash ไว้ใต้ `public/assets/`
+
 ## Code splitting
 `App.jsx` โหลด 14 หน้าแบบ `React.lazy` (ยกเว้น `Dashboard` ที่เป็นหน้าแรก) ห่อด้วย
 `<ErrorBoundary><Suspense fallback={<PageLoading/>}>` · `vite.config.js` แยก `vendor-react` / `vendor-supabase`

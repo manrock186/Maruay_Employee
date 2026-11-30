@@ -76,17 +76,15 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
     let cancelled = false;
     setLoading(true);
     (async () => {
-      const ps = await ops.payroll.listByPeriod(activeBusinessId, year, month);
-      if (cancelled) return;
-      const its = await ops.payrollItem.listByPayrolls(ps.map((p) => p.id));
-      if (cancelled) return;
-      const pool = await ops.commission.getByPeriod(activeBusinessId, year, month);
-      if (cancelled) return;
-      const rrPool = await ops.roomRent.getByPeriod(year, month);
-      if (cancelled) return;
-      const rtPool = await ops.recurringTask.getByPeriod(activeBusinessId, year, month);
-      if (cancelled) return;
-      const advPool = await ops.advance.getByPeriod(activeBusinessId, year, month);
+      // ยิงพร้อมกัน (เดิมรอทีละอัน 6 รอบ) — รายการ (items) ต้องรู้ id ของเงินเดือนก่อน จึงต่อท้ายเงินเดือนตัวเดียว
+      const [[ps, its], pool, rrPool, rtPool, advPool] = await Promise.all([
+        ops.payroll.listByPeriod(activeBusinessId, year, month)
+          .then(async (rows) => [rows, await ops.payrollItem.listByPayrolls(rows.map((p) => p.id))]),
+        ops.commission.getByPeriod(activeBusinessId, year, month),
+        ops.roomRent.getByPeriod(year, month),
+        ops.recurringTask.getByPeriod(activeBusinessId, year, month),
+        ops.advance.getByPeriod(activeBusinessId, year, month),
+      ]);
       if (cancelled) return;
       setPayrolls(ps); setItems(its); setCommissionPool(pool); setRoomRentPool(rrPool); setRecurringTaskPool(rtPool); setAdvancePool(advPool); setLoading(false);
     })();

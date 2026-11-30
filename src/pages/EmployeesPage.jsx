@@ -6,6 +6,7 @@ import { WEEKDAY_LABELS, monthlyHolidayQuota, holidayQuotaHint, holidaySchemeLab
 import { MONTH_NAMES, fmtMoney, fmt, holidayStats } from '../lib/payroll.js';
 import { uploadDocument, deleteDocument, getDocumentUrl, resizeImage } from '../lib/storage.js';
 import { sso } from '../lib/sso.js';
+import { photoPatch } from '../lib/employeeColumns.js';
 import { SsoPanel } from '../components/SsoPanel.jsx';
 import { Modal, FormField, FormActions, EmptyState, PageHeader, Avatar, PillRadio, InfoItem, DetailBlock } from '../ui/index.jsx';
 
@@ -977,7 +978,7 @@ function EmployeeForm({ initial, zones, positions, allPositions, employees, busi
     if (!name.trim()) return alert('กรุณากรอกชื่อ');
     if (!zoneId && !isCrossZone) return alert('กรุณาเลือกโซน');
     onSave({
-      name: name.trim(), nickname: nickname.trim() || null, photo,
+      name: name.trim(), nickname: nickname.trim() || null, ...photoPatch(initial, photo),
       employeeNumber: employeeNumber.trim() || null,
       zoneId: zoneId || null, positionId: positionId || null, managerId: managerId || null,
       additionalBusinessIds: additionalBusinessIds.filter((id) => id !== businessId),

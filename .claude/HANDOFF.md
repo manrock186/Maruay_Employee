@@ -6,6 +6,26 @@
 
 ---
 
+## 2026-11-30 (4) — ความเร็วการโหลด (แนวเดียวกับ maruay-property 22 พ.ย.) · branch `perf/faster-load`
+
+- user: ขอเช็คการโหลดหน้าต่างๆ แล้วทำให้เร็วขึ้น แบบที่เคยทำกับ maruay-property (property = Next.js: URL state ฝั่ง client · skeleton · region ใกล้ DB · dedupe auth · query ขนาน · ย่อรูป/thumbnail)
+- **ต้นเหตุหลัก:** เปิดแอปต้องรอ `employees select('*')` = **1,261 KB** (รูป base64 ในคอลัมน์ photo = 99% · 37 คน) ก่อนหน้าแรกขึ้น · เจ้าของโหลดก้อนนี้ซ้ำอีกรอบใน syncNotifications ทุกครั้งที่เปิด (+ โลโก้ธุรกิจ 135 KB) · refetch ตอนกลับมาที่แท็บก็ดึงรูปทั้งก้อนใหม่
+- **แก้:**
+  · `lib/employeeColumns.js` — `EMPLOYEE_LITE_COLUMNS` (ทุกคอลัมน์ยกเว้น photo · ตรวจกับ information_schema แล้วตรงครบ 44 คอลัมน์) → โหลดแรก/refetch/syncNotifications ใช้อันนี้ = **44 KB (−96%)**
+  · รูป: หลังหน้าขึ้นแล้วยิง `select('*')` เบื้องหลัง → `fillMissing` เติมเฉพาะ field ที่แถวในเครื่องยังไม่มี (ไม่ทับที่บันทึก/realtime มาระหว่างรอ · คนไม่มีสิทธิ์เงินเดือน strip ก่อนเติม) — ช่วยเติมคอลัมน์ใหม่ที่ลืมใส่ใน list ให้ด้วย
+  · refetchCore: ดึงแบบไม่มีรูปแล้วใช้รูปเดิมในเครื่องต่อ (`fillMissing(rows, prev)`)
+  · ฟอร์มพนักงาน: `photoPatch` ส่ง photo เฉพาะตอนเปลี่ยนรูปจริง — กันเปิดฟอร์มก่อนรูปโหลดเสร็จแล้วกดบันทึก = รูปถูกลบ
+  · syncNotifications: employees แบบไม่มีรูป · businesses `id,name` · user_profiles `id,name,role` · รอ 2.5 วิ หลังหน้าขึ้นค่อยเริ่ม (ไม่แย่งเน็ตกับหน้าแรก)
+  · PayrollPage: โหลด 6 อย่างจากเดิมต่อคิวทีละอัน → ขนาน (7 รอบ → 2 รอบ) · CommissionPage: ตั้งค่า/พูล/เงินเดือน/ก้อน 2/ฟอร์ม/พูลเดือนก่อน ยิงพร้อมกัน (~6 รอบ → 2 รอบ)
+  · prefetch chunk ของหน้าอื่นตอนเครื่องว่าง (3 วิหลังหน้าแรกขึ้น · ทีละไฟล์ · ข้ามถ้าเปิดประหยัดเน็ต) → กดเมนูแล้วไม่ต้องรอโหลดโค้ดหน้า
+  · index.html: ฟอนต์ Google โหลดแบบไม่บล็อก (preload→stylesheet) + ตัด IBM Plex Sans Thai (fallback ที่ไม่เคยถูกใช้) · qrcode-generator ใส่ `defer` (เดิมบล็อกการ parse ทั้งหน้า)
+  · `vercel.json` ใหม่: `/assets/*` cache 1 ปี immutable (ไฟล์มี hash · เดิม Vercel ให้ max-age=0 ต้องถามเซิร์ฟเวอร์ทุกไฟล์ทุกครั้ง)
+- **ไฟล์:** `src/App.jsx` · `src/lib/employeeColumns.js` (+test 11) · `src/pages/{EmployeesPage,PayrollPage,CommissionPage}.jsx` · `index.html` · `vercel.json` · DB ไม่แตะ (select อย่างเดียว)
+- **ตรวจแล้ว:** lint + build + vitest 36 ✓ · column list เทียบ DB ตรงครบ · **ยังไม่ได้เทสบนเบราว์เซอร์จริง** (Chrome ไม่ได้ต่อ) — เทสบน preview/production: เปิดแอป (หน้าขึ้นก่อน รูปตามมา) · แก้ไขพนักงานโดยไม่แตะรูป → รูปยังอยู่ · เปลี่ยนรูป → เปลี่ยน · หน้าเงินเดือน/คอม ตัวเลขเหมือนเดิม · บัตรพนักงานมี QR · ฟอนต์ขึ้นถูก
+- **ขั้นต่อไป (ยังไม่ทำ):** ย้ายรูปพนักงาน/โลโก้ไป Storage + thumbnail แบบ property (ต้อง migration + backfill) → ลดรูปเบื้องหลังจาก 1.2 MB เหลือ ~100 KB และลด egress
+
+---
+
 ## 2026-11-30 (3) — ประกันสังคม: ต่อ branch เข้ากับ main ล่าสุด + กล่องประกันสังคมในหน้าภาพรวม (เจ้าของ)
 
 - branch `feat/social-security` (31 ต.ค. — DB บน prod แล้ว แต่โค้ดไม่เคย merge) → cherry-pick 4 commit ลง main ล่าสุดเป็น `feat/sso-rebase` · conflict 2 จุดใน PayrollPage (import `roomFeeDiffers` + `saveAll(override)` ของงานค่าห้อง 31 ต.ค. รวมกับเช็ก `ssoReady`) · lint/build/vitest 25 ✓

@@ -8,6 +8,7 @@ import { sortByOrder, orderRowsToMap, applySubsetOrder, allDepartments, stripEmp
 import { splitRecurringPay, mergeRecurringPay } from './lib/pools.js';
 import { formDuePeriod } from './lib/dataForms.js';
 import { LoadingScreen, PageLoading } from './ui/index.jsx';
+import { EMPLOYEE_LITE_COLUMNS, fillMissing } from './lib/employeeColumns.js';
 import { AuthScreen } from './components/AuthScreen.jsx';
 import { PendingScreen } from './components/PendingScreen.jsx';
 import { NotificationBell } from './components/NotificationBell.jsx';
@@ -33,6 +34,27 @@ const UsersPage = lazy(() => import('./pages/UsersPage.jsx').then((m) => ({ defa
 const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx').then((m) => ({ default: m.SettingsPage })));
 const MyFormsPage = lazy(() => import('./pages/DataFormsPage.jsx').then((m) => ({ default: m.MyFormsPage })));
 const DataFormsAdminPage = lazy(() => import('./pages/DataFormsPage.jsx').then((m) => ({ default: m.DataFormsAdminPage })));
+
+// โหลด chunk ของหน้าอื่นเก็บไว้ล่วงหน้าตอนเครื่องว่าง (หลังหน้าแรกขึ้นแล้ว) → กดเมนูแล้วไม่ต้องรอดาวน์โหลดโค้ดหน้านั้น
+// import() path เดียวกับข้างบน = โมดูลเดียวกัน (เบราว์เซอร์ไม่โหลดซ้ำ) · เรียงหน้าที่ใช้บ่อยก่อน · ทีละไฟล์ ไม่แย่งเน็ต
+const PREFETCH_PAGES = [
+  () => import('./pages/PayrollPage.jsx'), () => import('./pages/EmployeesPage.jsx'), () => import('./pages/CommissionPage.jsx'),
+  () => import('./pages/DataFormsPage.jsx'), () => import('./pages/Pool2Page.jsx'), () => import('./pages/RecurringTaskPage.jsx'),
+  () => import('./pages/RoomRentPage.jsx'), () => import('./pages/AdvancePage.jsx'), () => import('./pages/SsoPage.jsx'),
+  () => import('./pages/PositionsPage.jsx'), () => import('./pages/BusinessesPage.jsx'), () => import('./pages/OrgChartPage.jsx'),
+  () => import('./pages/UsersPage.jsx'), () => import('./pages/SettingsPage.jsx'), () => import('./pages/AuditLogPage.jsx'),
+];
+let prefetchStarted = false;
+function prefetchPages() {
+  if (prefetchStarted) return;
+  if (typeof navigator !== 'undefined' && navigator.connection?.saveData) return; // เปิดโหมดประหยัดเน็ตไว้ → ไม่โหลดล่วงหน้า
+  prefetchStarted = true;
+  (async () => {
+    for (const load of PREFETCH_PAGES) {
+      try { await load(); } catch { /* โหลดไม่ได้ก็ไม่เป็นไร — ตอนกดเมนูจะโหลดใหม่ตามปกติ (ErrorBoundary ดูแล) */ }
+    }
+  })();
+}
 
 
 // ============ MAIN APP ============
@@ -152,7 +174,8 @@ export default function App() {
         supabase.from('businesses').select('*').order('created_at'),
         supabase.from('zones').select('*').order('created_at'),
         supabase.from('positions').select('*').order('created_at'),
-        supabase.from('employees').select('*').order('created_at'),
+        // ไม่เอารูป (photo base64 = 99% ของขนาดตาราง) → หน้าขึ้นได้เร็ว · รูปตามมาข้างล่าง
+        supabase.from('employees').select(EMPLOYEE_LITE_COLUMNS).order('created_at'),
         profile.isOwner
           ? supabase.from('user_profiles').select('*, email:id').order('created_at')
           : Promise.resolve({ data: [profile] }),
@@ -198,6 +221,14 @@ export default function App() {
       }
       setDataLoading(false);
 
+      // ---- เติมรูปพนักงาน (และคอลัมน์ที่ไม่อยู่ใน EMPLOYEE_LITE_COLUMNS) ตามหลัง — ไม่บล็อกหน้าจอ ----
+      // เติมเฉพาะ field ที่แถวในเครื่องยังไม่มี → ไม่ทับสิ่งที่บันทึก/realtime เข้ามาระหว่างรอ
+      supabase.from('employees').select('*').then(({ data: full, error: fullErr }) => {
+        if (cancelled) return;
+        if (fullErr) { console.error('employee photos', fullErr); return; }
+        if (full) setEmployees((prev) => fillMissing(prev, fromDB(full), canPayRef.current ? null : stripEmployeePay));
+      });
+
       // ---- auto-apply การปรับเงินเดือนที่ถึงกำหนด (owner หรือ หัวหน้าธุรกิจที่มีสิทธิ์) ----
       if (profile.canManagePayroll) {
         const today = new Date().toISOString().slice(0, 10);
@@ -215,6 +246,9 @@ export default function App() {
 
       // ---- sync notifications (owner เท่านั้น เพราะ insert ถูกจำกัดไว้ที่ owner) ----
       if (profile.isOwner && !cancelled) {
+        // ไม่ต้องรีบ — ปล่อยให้หน้าแรก/รูปโหลดก่อน แล้วค่อยคำนวณแจ้งเตือน (ยิงหลาย query)
+        await new Promise((r) => setTimeout(r, 2500));
+        if (cancelled) return;
         try {
           const fresh = await syncNotifications();
           if (!cancelled && fresh) setNotifications(fresh);
@@ -260,7 +294,7 @@ export default function App() {
     let refetchSeq = 0;
     let retriesLeft = 3;
     const refetchCore = async (force) => {
-      // ข้อมูลพนักงานมีรูป base64 ติดมาด้วย → กันดึงถี่เกินไป (เปลืองเน็ตบนมือถือ)
+      // กันดึงถี่เกินไป (เปลืองเน็ตบนมือถือ) — ดึงแบบไม่มีรูปแล้ว แต่ยังหลายตาราง
       if (!force && Date.now() - lastRefetch < 30000) return;
       lastRefetch = Date.now();
       const seq = ++refetchSeq;
@@ -269,7 +303,7 @@ export default function App() {
         supabase.from('businesses').select('*').order('created_at'),
         supabase.from('zones').select('*').order('created_at'),
         supabase.from('positions').select('*').order('created_at'),
-        supabase.from('employees').select('*').order('created_at'),
+        supabase.from('employees').select(EMPLOYEE_LITE_COLUMNS).order('created_at'),
         supabase.from('display_order').select('*'),
         supabase.from('public_holidays').select('*'),
         supabase.from('data_forms').select('*').order('sort_order'),
@@ -287,7 +321,8 @@ export default function App() {
       if (b2.data) setBusinesses(fromDB(b2.data));
       if (z2.data) setZones(fromDB(z2.data));
       if (p2.data) { const rows = fromDB(p2.data); if (!canPay) rows.forEach(stripPositionPay); setPositions(rows); }
-      if (e2.data) { const rows = fromDB(e2.data); if (!canPay) rows.forEach(stripEmployeePay); setEmployees(rows); }
+      // ดึงแบบไม่มีรูป → ใช้รูปที่มีในเครื่องอยู่แล้วต่อ (รูปเปลี่ยนจากเครื่องอื่นมาทาง realtime / เปิดแอปใหม่)
+      if (e2.data) { const rows = fromDB(e2.data); if (!canPay) rows.forEach(stripEmployeePay); setEmployees((prev) => fillMissing(rows, prev, canPay ? null : stripEmployeePay)); }
       if (o2.data) setOrderMap(orderRowsToMap(fromDB(o2.data)));
       if (h2.data) setPublicHolidays(fromDB(h2.data));
       // ฟอร์มที่ถูกย้ายไปมอบหมายคนอื่นจะไม่ส่ง realtime มาหาเรา (RLS กรองแถวที่เราไม่เห็นแล้ว) → ดึงทั้งตารางแทนที่ของเดิม
@@ -334,6 +369,16 @@ export default function App() {
 
     return () => { cancelled = true; clearTimeout(orderTimer); document.removeEventListener('visibilitychange', onVisible); supabase.removeChannel(ch); };
   }, [profile?.id, profile?.role]);
+
+  // ---- หน้าแรกขึ้นแล้ว → รอเครื่องว่างแล้วโหลดโค้ดหน้าอื่นเก็บไว้ ----
+  useEffect(() => {
+    if (dataLoading || !profile || profile.role === 'pending') return;
+    const t = setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(prefetchPages, { timeout: 5000 });
+      else prefetchPages();
+    }, 3000);
+    return () => clearTimeout(t);
+  }, [dataLoading, profile?.id, profile?.role]);
 
   // ---- แบบฟอร์มข้อมูลที่มอบหมายให้ฉัน + badge "ยังไม่ส่งเดือนนี้" ที่เมนู "ส่งข้อมูล" ----
   const myForms = useMemo(() => dataForms.filter((f) => f.active !== false && f.assigneeUserId === profile?.id), [dataForms, profile?.id]);
@@ -391,11 +436,11 @@ export default function App() {
   const syncNotifications = async () => {
     // ดึงข้อมูลล่าสุด
     const [{ data: emps }, { data: poss }, { data: bizs }, { data: zns }, { data: profs }, { data: pendingRaises }, { data: settingsRow }] = await Promise.all([
-      supabase.from('employees').select('*'),
+      supabase.from('employees').select(EMPLOYEE_LITE_COLUMNS), // ไม่ต้องใช้รูป
       supabase.from('positions').select('*'),
-      supabase.from('businesses').select('*'),
+      supabase.from('businesses').select('id,name'),            // ไม่ต้องใช้โลโก้
       supabase.from('zones').select('*'),
-      supabase.from('user_profiles').select('*'),
+      supabase.from('user_profiles').select('id,name,role'),
       supabase.from('salary_changes').select('*').eq('status', 'pending'),
       supabase.from('app_settings').select('expiry_warn_months, birthday_notify_enabled, birthday_warn_days').eq('id', 1).maybeSingle(),
     ]);
