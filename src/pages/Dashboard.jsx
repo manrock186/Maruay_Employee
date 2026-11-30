@@ -17,10 +17,13 @@ const DOC_TYPES = {
 };
 const FORM_NOTI = ['form_reminder', 'form_overdue', 'form_missing'];
 const STAFF_NOTI = ['vacancy', 'understaffed', 'overstaffed'];
+const PAY_NOTI = ['payroll_incomplete', 'pending_raise'];
 
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const dayDiff = (a, b) => Math.round((startOfDay(a) - startOfDay(b)) / 86400000);
 const thDate = (d, opts = { day: 'numeric', month: 'short' }) => d.toLocaleDateString('th-TH', opts);
+// "ต้องส่งภายใน X วัน" — late = วันนี้ − วันครบกำหนด
+const dueInText = (late) => (late > 0 ? `เลยกำหนดมา ${late} วัน` : late === 0 ? 'ต้องส่งภายในวันนี้' : late === -1 ? 'ต้องส่งภายในพรุ่งนี้' : `ต้องส่งภายใน ${-late} วัน`);
 const inThisMonth = (iso, y, m) => { if (!iso) return false; const d = new Date(iso); return d.getFullYear() === y && d.getMonth() + 1 === m; };
 
 function Card({ title, icon: Icon, right, children, tone = 'stone' }) {
@@ -38,7 +41,9 @@ function Card({ title, icon: Icon, right, children, tone = 'stone' }) {
 
 function Dashboard({ profile, userId, businesses, zones, employees, positions, profiles, dataForms, notifications, activeBusinessId, setActiveBusinessId, setView, onJump, ops }) {
   const { isOwner, isBM, isZM, isViewer } = profile;
-  const canPay = isOwner || !!profile.canManagePayroll;
+  // เรื่องเงินเดือนในหน้าภาพรวม (วันทำเงินเดือน / ปิดงวด / แจ้งเตือนเงินเดือน) = เจ้าของเท่านั้น
+  // ผู้จัดการ (แม้มีสิทธิ์เงินเดือน) และพนักงานอื่นไม่เห็น — ผู้กรอกฟอร์มเห็นแค่คำเตือนฟอร์มของตัวเอง
+  const canPay = isOwner;
   const now = new Date();
   const curY = now.getFullYear(), curM = now.getMonth() + 1;
   const payday = new Date(curY, curM, 0);            // ทำเงินเดือนวันสุดท้ายของเดือน
@@ -64,8 +69,8 @@ function Dashboard({ profile, userId, businesses, zones, employees, positions, p
 
   // ---- ข้อมูลจากผู้จัดการ (ฟอร์มประจำเดือน) ----
   const forms = useMemo(() => (dataForms || [])
-    .filter((f) => f.active !== false && f.assigneeUserId && (isOwner || canPay || f.assigneeUserId === userId))
-    .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)), [dataForms, isOwner, canPay, userId]);
+    .filter((f) => f.active !== false && f.assigneeUserId && (isOwner || f.assigneeUserId === userId))
+    .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)), [dataForms, isOwner, userId]);
   const [subs, setSubs] = useState(null); // { 'formId@y-m': submission } · null = กำลังโหลด
   const formKey = forms.map((f) => `${f.id}:${f.periodOffset}:${f.dueDay}`).join('|');
   useEffect(() => {
@@ -122,7 +127,7 @@ function Dashboard({ profile, userId, businesses, zones, employees, positions, p
 
   // ---- แจ้งเตือนที่ต้องดู (ไม่รวมเรื่องส่งข้อมูล ที่มีการ์ดของตัวเองแล้ว) ----
   const notis = useMemo(() => (notifications || [])
-    .filter((n) => isVisibleNoti(n, userId, canPay) && !FORM_NOTI.includes(n.type))
+    .filter((n) => isVisibleNoti(n, userId, canPay) && !FORM_NOTI.includes(n.type) && (canPay || !PAY_NOTI.includes(n.type)))
     .filter((n) => !activeBusinessId || !n.businessId || n.businessId === activeBusinessId), [notifications, userId, canPay, activeBusinessId]);
   // เอกสารใกล้หมดอายุ: คิดวันที่เหลือจากข้อมูลพนักงานตอนนี้ (ข้อความในแจ้งเตือนเป็นตัวเลขวันที่สร้าง)
   const docs = useMemo(() => notis.filter((n) => DOC_TYPES[n.type]).map((n) => {
@@ -159,7 +164,7 @@ function Dashboard({ profile, userId, businesses, zones, employees, positions, p
       <div className="p-4 md:p-6 max-w-6xl space-y-5">
 
         {/* วันทำเงินเดือน + ความพร้อม */}
-        {(canPay || formRows.length > 0) && (
+        {canPay && (
           <section className={`rounded-2xl bg-gradient-to-br ${bannerCls} text-white p-5 md:p-6 shadow-sm`}>
             <div className="flex flex-wrap items-center gap-5 justify-between">
               <div className="flex items-center gap-4">
@@ -191,9 +196,44 @@ function Dashboard({ profile, userId, businesses, zones, employees, positions, p
           </section>
         )}
 
+        {/* ผู้กรอกฟอร์ม (ไม่ใช่เจ้าของ): คำเตือนฟอร์มของตัวเอง */}
+        {!isOwner && formRows.length > 0 && subs && (
+          <div className="space-y-3">
+            {formRows.map((r) => {
+              const sent = r.state === 'done' || r.state === 'missing';
+              if (sent) return (
+                <button key={r.form.id} onClick={() => setView('myforms')} className={`w-full text-left rounded-2xl border px-5 py-4 flex items-center gap-3 ${r.state === 'done' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+                  {r.state === 'done' ? <CheckCircle2 className="w-6 h-6 shrink-0" /> : <AlertTriangle className="w-6 h-6 shrink-0" />}
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold">{r.state === 'done' ? 'ส่งข้อมูลแล้ว' : `ส่งแล้ว แต่ยังขาดข้อมูล ${r.missing} ช่อง`}</div>
+                    <div className="text-sm opacity-90">{r.form.name} · งวด {MONTH_NAMES[r.period.month - 1]} {r.period.year + 543}</div>
+                  </div>
+                  <ChevronRight className="w-5 h-5 shrink-0 opacity-60" />
+                </button>
+              );
+              const tone = r.late >= -1 ? 'bg-rose-600' : r.late >= -7 ? 'bg-amber-500' : 'bg-sky-700';
+              return (
+                <section key={r.form.id} className={`rounded-2xl text-white p-5 md:p-6 shadow-sm ${tone}`}>
+                  <div className="flex items-start gap-4 flex-wrap">
+                    <div className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><ClipboardX className="w-6 h-6" /></div>
+                    <div className="flex-1 min-w-[200px]">
+                      <div className="text-sm opacity-90">{r.state === 'draft' ? 'บันทึกร่างไว้แล้ว แต่ยังไม่กดส่ง' : 'ยังไม่ได้กรอกข้อมูลที่ต้องส่ง'}</div>
+                      <div className="text-xl font-bold leading-snug">{r.form.name}</div>
+                      <div className="text-sm opacity-90">งวด {MONTH_NAMES[r.period.month - 1]} {r.period.year + 543}</div>
+                      <div className="mt-2 text-2xl font-bold">{dueInText(r.late)}</div>
+                      <div className="text-sm opacity-90">กำหนดส่ง {thDate(r.due, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+                    </div>
+                    <button onClick={() => setView('myforms')} className="px-4 py-2.5 rounded-xl bg-white text-stone-800 font-semibold hover:bg-white/90 self-center">กรอกข้อมูลตอนนี้</button>
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {/* ข้อมูลจากผู้จัดการ */}
-          {formRows.length > 0 && (
+          {/* ข้อมูลจากผู้จัดการ (เจ้าของเห็นทุกฟอร์ม) */}
+          {isOwner && formRows.length > 0 && (
             <Card title="การส่งข้อมูลประจำเดือน" icon={ClipboardCheck} right={<button onClick={() => setView(isOwner ? 'dataforms' : 'myforms')} className="text-sm text-emerald-700 hover:text-emerald-900 flex items-center gap-0.5">จัดการ <ChevronRight className="w-4 h-4" /></button>}>
               <div className="p-4 space-y-3">
                 {!subs && <div className="text-sm text-stone-400 px-1 py-4">กำลังโหลด…</div>}
@@ -213,7 +253,7 @@ function Dashboard({ profile, userId, businesses, zones, employees, positions, p
                             <span className={`text-sm font-semibold px-2.5 py-0.5 rounded-full ${ui.pill}`}>{ui.text}{r.state === 'missing' ? ` ${r.missing} ช่อง` : ''}</span>
                             {sent
                               ? <span className="text-xs text-stone-500">ส่งเมื่อ {thDate(new Date(r.sub.submittedAt), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-                              : <span className={`text-xs font-medium ${r.late >= 0 ? 'text-rose-700' : 'text-stone-600'}`}><Clock className="w-3.5 h-3.5 inline -mt-0.5 mr-0.5" />กำหนดส่ง {lastDay ? 'สิ้นเดือน ' : ''}{thDate(r.due)}{r.late > 0 ? ` · เลยมา ${r.late} วัน` : r.late === 0 ? ' · วันนี้!' : r.late === -1 ? ' · พรุ่งนี้' : ` · อีก ${-r.late} วัน`}</span>}
+                              : <span className={`text-xs font-medium ${r.late >= -1 ? 'text-rose-700' : 'text-stone-600'}`}><Clock className="w-3.5 h-3.5 inline -mt-0.5 mr-0.5" />{dueInText(r.late)} (กำหนด {lastDay ? 'สิ้นเดือน ' : ''}{thDate(r.due)})</span>}
                           </div>
                         </div>
                       </div>
