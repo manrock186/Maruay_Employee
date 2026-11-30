@@ -108,10 +108,10 @@ function ssoTodos({ regs, employees, docs = [], today }) {
 // ช่วงเปลี่ยนโรงพยาบาลประจำปี (ม.ค.–มี.ค.)
 const isHospitalChangeSeason = (today) => [1, 2, 3].includes(Number(String(today).slice(5, 7)));
 
-// กำหนดส่งเงินสมทบ: วันที่ 15 ของเดือนถัดจากเดือนที่จ่ายค่าจ้าง
-// งวดงานเดือน M จ่ายต้นเดือน M+1 → ส่งภายใน 15 ของเดือน M+2
+// กำหนดส่งเงินสมทบ: วันที่ 15 ของเดือนถัดจากเดือนที่จ่ายค่าจ้าง (หักค่าจ้าง)
+// บริษัทจ่ายเงินเดือนงวด M วันสุดท้ายของเดือน M (ยืนยันกับ user 2026-11-30) → ส่งภายใน 15 ของเดือน M+1
 function remitDeadline(year, month) {
-  const d = new Date(Number(year), Number(month) + 1, 15);
+  const d = new Date(Number(year), Number(month), 15);
   return { year: d.getFullYear(), month: d.getMonth() + 1, day: 15 };
 }
 

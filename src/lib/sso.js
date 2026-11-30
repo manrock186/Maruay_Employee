@@ -127,6 +127,14 @@ const sso = {
     if (error) { console.error(error); return null; }
     return fromDB(data || []);
   },
+  // งวดเดียวกันทุกธุรกิจที่มองเห็น (หน้าภาพรวมของเจ้าของ: ยอดต้องนำส่ง)
+  async payrollsAllForPeriod(year, month) {
+    const { data, error } = await supabase.from('payrolls')
+      .select('employee_id, business_id, social_security, social_security_employer, status')
+      .eq('period_year', year).eq('period_month', month);
+    if (error) { console.error(error); return null; }
+    return fromDB(data || []);
+  },
   async updatePayrollSso(id, c) {
     const { data, error } = await supabase.from('payrolls')
       .update({ social_security: c.employee, social_security_employer: c.employer, social_security_wage_base: c.wageBase, updated_at: new Date().toISOString() })

@@ -115,8 +115,8 @@ describe('ssoManaged — ไม่แก้ย้อนก่อนงวด ต
 
 describe('อื่นๆ', () => {
   it('กำหนดส่ง: งวด ต.ค. 69 (จ่าย พ.ย.) → 15 ธ.ค. · งวด ธ.ค. → 15 ก.พ. ปีถัดไป', () => {
-    expect(remitDeadline(2026, 10)).toEqual({ year: 2026, month: 12, day: 15 });
-    expect(remitDeadline(2026, 12)).toEqual({ year: 2027, month: 2, day: 15 });
+    expect(remitDeadline(2026, 10)).toEqual({ year: 2026, month: 11, day: 15 });
+    expect(remitDeadline(2026, 12)).toEqual({ year: 2027, month: 1, day: 15 });
   });
   it('ช่วงเปลี่ยน รพ. = ม.ค.–มี.ค.', () => {
     expect(isHospitalChangeSeason('2027-02-10')).toBe(true);

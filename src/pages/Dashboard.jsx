@@ -6,6 +6,7 @@ import { isProbationPeriod } from '../lib/probation.js';
 import { formDuePeriod, formDueDate, isSubmitted, clampDueDay, LAST_DAY } from '../lib/dataForms.js';
 import { isVisibleNoti, NOTI_META } from '../components/NotificationBell.jsx';
 import { PageHeader } from '../ui/index.jsx';
+import { SsoDashboardCard } from '../components/SsoDashboardCard.jsx';
 
 // ============ หน้าภาพรวม ============
 // เรียงตามสิ่งที่ต้องทำ: วันทำเงินเดือน → ข้อมูลจากผู้จัดการ → สถานะเงินเดือนแต่ละธุรกิจ → เรื่องที่ต้องดู (แจ้งเตือน) → ตัวเลขพนักงาน
@@ -295,6 +296,9 @@ function Dashboard({ profile, userId, businesses, zones, employees, positions, p
             </Card>
           )}
         </div>
+
+        {/* ประกันสังคม — เจ้าของเท่านั้น */}
+        {isOwner && <SsoDashboardCard businesses={businesses} employees={employees} setView={setView} />}
 
         {/* เรื่องที่ต้องดู */}
         <Card title={`เรื่องที่ต้องดู${notis.length ? ` (${notis.length})` : ''}`} icon={Bell}>
