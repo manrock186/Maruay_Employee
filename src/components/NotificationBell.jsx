@@ -28,20 +28,21 @@ function timeAgo(ts) {
   if (s < 86400) return `${Math.floor(s / 3600)} ชม.ที่แล้ว`;
   return `${Math.floor(s / 86400)} วันที่แล้ว`;
 }
+// แจ้งเตือนที่ผู้ใช้คนนี้ควรเห็น (ใช้ทั้งกระดิ่งและหน้าภาพรวม)
+const PAYROLL_NOTI = ['payroll_incomplete', 'pending_raise'];
+const EXPENSE_NOTI = ['expense_pending', 'expense_approved', 'expense_rejected'];
+const isVisibleNoti = (n, userId, canManagePayroll) => {
+  if (n.resolvedAt) return false;                      // เรื่องจบแล้ว (เช่น ผู้จัดการส่งข้อมูลครบแล้ว)
+  if (n.userId && n.userId !== userId) return false;   // แจ้งเตือนถึงคนอื่น (เจ้าของเห็นได้ตาม RLS แต่ไม่ต้องโชว์ซ้ำ — มีสรุปของเจ้าของแยกแล้ว)
+  if (!canManagePayroll && PAYROLL_NOTI.includes(n.type)) return false;
+  if (EXPENSE_NOTI.includes(n.type)) return false;     // ยกเลิกฟีเจอร์ตั้งเบิกแล้ว
+  return true;
+};
 function NotificationBell({ notifications, notiReads, userId, canManagePayroll, ops, onJump, variant = 'dark' }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const readSet = useMemo(() => new Set(notiReads.filter((r) => r.userId === userId).map((r) => r.notificationId)), [notiReads, userId]);
-  // ซ่อนการแจ้งเตือนที่เกี่ยวกับเงินเดือน จากผู้ที่ไม่มีสิทธิ์ดูเงินเดือน + ซ่อนแจ้งเตือนตั้งเบิกเก่า (ยกเลิกฟีเจอร์ช่าง/ตั้งเบิกแล้ว)
-  const PAYROLL_NOTI = ['payroll_incomplete', 'pending_raise'];
-  const EXPENSE_NOTI = ['expense_pending', 'expense_approved', 'expense_rejected'];
-  const visibleNoti = useMemo(() => notifications.filter((n) => {
-    if (n.resolvedAt) return false;                      // เรื่องจบแล้ว (เช่น ผู้จัดการส่งข้อมูลครบแล้ว)
-    if (n.userId && n.userId !== userId) return false;   // แจ้งเตือนถึงคนอื่น (เจ้าของเห็นได้ตาม RLS แต่ไม่ต้องโชว์ซ้ำ — มีสรุปของเจ้าของแยกแล้ว)
-    if (!canManagePayroll && PAYROLL_NOTI.includes(n.type)) return false;
-    if (EXPENSE_NOTI.includes(n.type)) return false;
-    return true;
-  }), [notifications, canManagePayroll, userId]);
+  const visibleNoti = useMemo(() => notifications.filter((n) => isVisibleNoti(n, userId, canManagePayroll)), [notifications, canManagePayroll, userId]);
   const sorted = useMemo(() => [...visibleNoti].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), [visibleNoti]);
   const unread = sorted.filter((n) => !readSet.has(n.id));
   const unreadCount = unread.length;
@@ -105,5 +106,7 @@ function NotificationBell({ notifications, notiReads, userId, canManagePayroll, 
 }
 
 export {
+  isVisibleNoti,
+  NOTI_META,
   NotificationBell,
 };

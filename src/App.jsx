@@ -367,6 +367,15 @@ export default function App() {
 
   // ---- HANDLERS ----
   const changeBusiness = (id) => { setActiveBusinessId(id || null); setActiveZoneId(null); };
+  // กดแจ้งเตือน (กระดิ่ง + หน้าภาพรวม) → ไปหน้าที่เกี่ยวข้อง
+  const jumpToNotification = (n) => {
+    if (n.type === 'pending_user') setView('users');
+    else if (n.type === 'payroll_incomplete' || n.type === 'pending_raise') { if (n.businessId) changeBusiness(n.businessId); setView(n.type === 'payroll_incomplete' ? 'payroll' : 'employees'); }
+    else if (n.type === 'permit_expiry' || n.type === 'passport_expiry' || n.type === 'idcard_expiry' || n.type === 'birthday' || n.type === 'vacancy') { if (n.businessId) changeBusiness(n.businessId); setView('employees'); }
+    else if (n.type === 'recurring_task_short') { if (n.businessId) changeBusiness(n.businessId); setView('recurringtasks'); }
+    else if (n.type === 'form_reminder' || n.type === 'form_overdue' || n.type === 'form_missing') setView(n.userId ? 'myforms' : 'dataforms');
+    else { if (n.businessId) changeBusiness(n.businessId); setView('positions'); }
+  };
   const changeTheme = async (theme) => {
     applyTheme(theme); // เปลี่ยนทันที
     setProfile((prev) => prev ? { ...prev, theme } : prev);
@@ -681,6 +690,13 @@ export default function App() {
       },
       update: (id, d) => updateRow('payrolls', id, d),
       delete: (id) => deleteRow('payrolls', id),
+      // สถานะเงินเดือนทั้งงวด (ทุกธุรกิจที่ RLS ให้เห็น) — หน้าภาพรวม: ทำแล้ว/ปิดงวดกี่คน
+      statusByPeriod: async (year, month) => {
+        const { data, error } = await supabase.from('payrolls').select('employee_id,business_id,status')
+          .eq('period_year', year).eq('period_month', month);
+        if (error) { console.error(error); return null; }
+        return fromDB(data || []);
+      },
       // ทุกงวดของพนักงานคนหนึ่ง (ทุกธุรกิจ) — ใช้ทำสถิติวันหยุดในหน้าพนักงาน
       listByEmployee: async (employeeId) => {
         const { data, error } = await supabase.from('payrolls').select('*')
@@ -1012,14 +1028,7 @@ export default function App() {
             userId={session.user.id}
             canManagePayroll={profile.canManagePayroll}
             ops={ops}
-            onJump={(n) => {
-              if (n.type === 'pending_user') setView('users');
-              else if (n.type === 'payroll_incomplete' || n.type === 'pending_raise') { if (n.businessId) changeBusiness(n.businessId); setView(n.type === 'payroll_incomplete' ? 'payroll' : 'employees'); }
-              else if (n.type === 'permit_expiry' || n.type === 'passport_expiry' || n.type === 'idcard_expiry' || n.type === 'birthday' || n.type === 'vacancy') { if (n.businessId) changeBusiness(n.businessId); setView('employees'); }
-              else if (n.type === 'recurring_task_short') { if (n.businessId) changeBusiness(n.businessId); setView('recurringtasks'); }
-              else if (n.type === 'form_reminder' || n.type === 'form_overdue' || n.type === 'form_missing') setView(n.userId ? 'myforms' : 'dataforms');
-              else { if (n.businessId) changeBusiness(n.businessId); setView('positions'); }
-            }}
+            onJump={jumpToNotification}
           />
         </div>
         <div className="flex-1 min-h-0">
@@ -1028,12 +1037,19 @@ export default function App() {
         {view === 'dashboard' && (
           <Dashboard
             profile={profile}
+            userId={session.user.id}
             businesses={businesses}
             zones={zones}
             employees={employees}
             positions={positions}
+            profiles={profiles}
+            dataForms={dataForms}
+            notifications={notifications}
             activeBusinessId={activeBusinessId}
+            setActiveBusinessId={changeBusiness}
             setView={setView}
+            onJump={jumpToNotification}
+            ops={ops}
           />
         )}
         {view === 'businesses' && (profile.isOwner || profile.isBM) && (
