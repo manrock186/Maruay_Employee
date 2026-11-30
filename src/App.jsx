@@ -6,6 +6,7 @@ import { businessPositionId } from './lib/business.js';
 import { MONTH_NAMES, fmtMoney } from './lib/payroll.js';
 import { sortByOrder, orderRowsToMap, applySubsetOrder, allDepartments, stripEmployeePay, stripPositionPay } from './lib/order.js';
 import { splitRecurringPay, mergeRecurringPay } from './lib/pools.js';
+import { formDuePeriod } from './lib/dataForms.js';
 import { LoadingScreen, PageLoading } from './ui/index.jsx';
 import { AuthScreen } from './components/AuthScreen.jsx';
 import { PendingScreen } from './components/PendingScreen.jsx';
@@ -338,10 +339,11 @@ export default function App() {
     if (!profile || !myForms.length) { setMyFormsPending(0); return; }
     let cancelled = false;
     (async () => {
-      // งวดที่ต้องส่ง = เดือนก่อน (ข้อมูลเดือน ก.ย. ส่งต้น ต.ค.) · ส่งแล้วแต่ยังขาดช่อง ก็นับว่ายังค้าง
-      const d = new Date(); const y = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(), m = d.getMonth() === 0 ? 12 : d.getMonth();
+      // งวดที่ต้องส่งตอนนี้ของแต่ละฟอร์ม (ข้อมูลเดือนนี้ หรือ เดือนก่อน — ตั้งที่ฟอร์ม) · ส่งแล้วแต่ยังขาดช่อง ก็นับว่ายังค้าง
+      const dueOf = Object.fromEntries(myForms.map((f) => [f.id, formDuePeriod(f)]));
+      const years = [...new Set(Object.values(dueOf).map((p) => p.year))];
       const [{ data, error }, visible] = await Promise.all([
-        supabase.from('data_form_submissions').select('form_id,status,missing').eq('period_year', y).eq('period_month', m).in('form_id', myForms.map((f) => f.id)),
+        supabase.from('data_form_submissions').select('form_id,period_year,period_month,status,missing').in('period_year', years).in('form_id', myForms.map((f) => f.id)),
         // ฟอร์มที่ถูกย้ายไปให้คนอื่นไม่ส่ง realtime มาหาเรา (มองไม่เห็นแล้ว) → เช็กว่าที่ถืออยู่ยังเห็นได้จริง ถ้าไม่ก็เอาออก
         supabase.from('data_forms').select('id'),
       ]);
@@ -352,7 +354,8 @@ export default function App() {
         setDataForms((prev) => (prev.some((f) => !ids.has(f.id)) ? prev.filter((f) => ids.has(f.id)) : prev));
       }
       if (error) { console.error(error); return; }
-      const done = new Set((data || []).filter((r) => r.status === 'submitted' && !(Array.isArray(r.missing) && r.missing.length)).map((r) => r.form_id));
+      const done = new Set((data || []).filter((r) => dueOf[r.form_id] && r.period_year === dueOf[r.form_id].year && r.period_month === dueOf[r.form_id].month
+        && r.status === 'submitted' && !(Array.isArray(r.missing) && r.missing.length)).map((r) => r.form_id));
       setMyFormsPending(myForms.filter((f) => !done.has(f.id)).length);
     })();
     return () => { cancelled = true; };

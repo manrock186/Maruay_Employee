@@ -544,3 +544,7 @@ alter policy noti_select on public.notifications using (
 create extension if not exists pg_cron;
 -- create or replace trigger trg_clear_form_reminders after insert or update of status, missing on public.data_form_submissions for each row execute function public.clear_form_reminders();
 -- select cron.schedule('form-reminders-daily', '0 2 * * *', 'select public.run_form_reminders()');  -- 09:00 เวลาไทย
+-- v3 (docs/form_reminders_v3.sql): data_forms.period_offset (0 = ข้อมูลเดือนนี้ / -1 = เดือนก่อน) · remind_from_day · due_day 1-31 (เกินวันของเดือน = วันสุดท้าย)
+--   ยังไม่ส่ง: ผู้กรอก = วันเริ่มเตือน + ทุกวัน 2 วันก่อนครบกำหนดถึงวันครบ + หลังเลยทุก 2 วัน · เจ้าของ = ตั้งแต่วันก่อนครบกำหนด
+alter table public.data_forms add column if not exists period_offset int not null default -1;
+alter table public.data_forms add column if not exists remind_from_day int;

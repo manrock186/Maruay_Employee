@@ -215,6 +215,30 @@ const editedAfterSubmit = (s) => isSubmitted(s) && !!s.updatedAt && !!s.submitte
 const prevPeriod = (year, month) => (month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 });
 const nextPeriod = (year, month) => (month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 });
 
+// ---- กำหนดส่งของแต่ละฟอร์ม (ตรงกับ run_form_reminders ฝั่ง DB — docs/form_reminders_v3.sql) ----
+// periodOffset: 0 = ข้อมูลเดือนนี้ (ส่งก่อนสิ้นเดือน — ใช้ทำเงินเดือนวันสุดท้ายของเดือน) · -1 = ข้อมูลเดือนก่อน (ส่งต้นเดือนถัดไป)
+// dueDay: 1-31 · เกินจำนวนวันของเดือน = วันสุดท้ายของเดือน (31 = "วันสุดท้ายของเดือน" เสมอ)
+const LAST_DAY = 31;
+const formOffset = (form) => (Number(form?.periodOffset) === 0 ? 0 : -1);
+const clampDueDay = (v) => Math.min(Math.max(Math.round(Number(v)) || 5, 1), LAST_DAY);
+const daysInMonth = (year, month) => new Date(year, month, 0).getDate();
+// งวดที่ต้องส่ง "ตอนนี้" ของฟอร์ม
+const formDuePeriod = (form, today = new Date()) => {
+  const y = today.getFullYear(), m = today.getMonth() + 1;
+  return formOffset(form) === 0 ? { year: y, month: m } : prevPeriod(y, m);
+};
+// วันครบกำหนดของงวด (year, month) — ข้อมูลเดือนนี้: ครบในเดือนเดียวกัน · ข้อมูลเดือนก่อน: ครบในเดือนถัดไป
+const formDueDate = (form, year, month) => {
+  const d = formOffset(form) === 0 ? { year, month } : nextPeriod(year, month);
+  return new Date(d.year, d.month - 1, Math.min(clampDueDay(form?.dueDay), daysInMonth(d.year, d.month)));
+};
+// ข้อความกำหนดส่ง เช่น "ข้อมูลเดือนนี้ · ส่งภายในวันสุดท้ายของเดือน"
+const dueRuleLabel = (form) => {
+  const day = clampDueDay(form?.dueDay);
+  const dayTxt = day >= LAST_DAY ? 'วันสุดท้ายของเดือน' : `วันที่ ${day}`;
+  return formOffset(form) === 0 ? `ข้อมูลเดือนนี้ ส่งภายใน${dayTxt}` : `ข้อมูลเดือนก่อน ส่งภายใน${dayTxt} ของเดือนถัดไป`;
+};
+
 export {
   missingItems,
   FIELD_TYPES,
@@ -244,4 +268,10 @@ export {
   isBlank,
   prevPeriod,
   nextPeriod,
+  LAST_DAY,
+  formOffset,
+  clampDueDay,
+  formDuePeriod,
+  formDueDate,
+  dueRuleLabel,
 };
