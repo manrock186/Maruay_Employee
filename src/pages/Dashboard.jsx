@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Users, ChevronRight, AlertTriangle, CheckCircle2, CalendarClock, ClipboardCheck, ClipboardX, Wallet, UserPlus, UserMinus, Hourglass, CreditCard, BookOpen, Shield, Bell, Clock } from 'lucide-react';
+import { Users, ChevronRight, AlertTriangle, CheckCircle2, CalendarClock, ClipboardCheck, ClipboardX, Wallet, UserPlus, UserMinus, Hourglass, CreditCard, BookOpen, Shield, Bell, Clock, Send } from 'lucide-react';
 import { dispName, isActive } from '../lib/format.js';
 import { MONTH_NAMES } from '../lib/payroll.js';
 import { isProbationPeriod } from '../lib/probation.js';
@@ -223,8 +223,10 @@ function Dashboard({ profile, userId, businesses, zones, employees, positions, p
                       <div className="mt-2 text-2xl font-bold">{dueInText(r.late)}</div>
                       <div className="text-sm opacity-90">กำหนดส่ง {thDate(r.due, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
                     </div>
-                    <button onClick={() => setView('myforms')} className="px-4 py-2.5 rounded-xl bg-white text-stone-800 font-semibold hover:bg-white/90 self-center">กรอกข้อมูลตอนนี้</button>
                   </div>
+                  <button onClick={() => setView('myforms')} className="mt-5 w-full flex items-center justify-center gap-3 px-6 py-4 md:py-5 rounded-2xl bg-white text-stone-900 text-xl md:text-2xl font-bold shadow-lg ring-4 ring-white/40 hover:bg-amber-50 active:scale-[0.99] transition">
+                    <Send className="w-6 h-6 md:w-7 md:h-7" />กรอกข้อมูลตอนนี้<ChevronRight className="w-6 h-6 md:w-7 md:h-7" />
+                  </button>
                 </section>
               );
             })}
