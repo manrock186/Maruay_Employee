@@ -39,6 +39,8 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
   const [formHistory, setFormHistory] = useState({}); // formId -> [{year, month, answers, status}] ทุกเดือนที่โหลด (ฟอร์มตารางแบบ Excel: ใช้ "ยอดล่าสุดที่มี")
   const [usedSources, setUsedSources] = useState({});
   const [utilCfg, setUtilCfg] = useState(null);
+  const [savedAuto, setSavedAuto] = useState(null);     // รายการหักสาธารณูปโภคที่บันทึกไว้ของงวดนี้ → ล็อกยอด (จ่ายไปแล้ว บิลมาทีหลังไม่เปลี่ยน)
+  const [utilUnlocked, setUtilUnlocked] = useState(false); // ผู้ใช้กด "คำนวณใหม่จากบิลปัจจุบัน" (มีผลเมื่อกดบันทึกคอม)
   const [fixedDeds, setFixedDeds] = useState([]);       // รายการหักประจำทุกเดือน (commission_settings.fixed_deductions) เช่น ค่าช้อนส้อม        // ตั้งค่าสาธารณูปโภคของธุรกิจนี้ (commission_settings.utility) — ใช้ทุกเดือน // `${srcKey}@${srcPeriod}` -> [{businessId, year, month}] งวดคอมอื่นที่เคยใช้ตัวเลขนี้แล้ว
   const [openForm, setOpenForm] = useState(null);     // formId ที่กางดูรายละเอียด
   const [pool2Row, setPool2Row] = useState(null);     // commission_pool2 ของงวด (ยอดก้อนที่ 2 ที่บันทึกไว้)
@@ -94,6 +96,7 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
     if (!activeBusinessId) return;
     let cancelled = false;
     setLoading(true);
+    setUtilUnlocked(false);
     (async () => {
       // ยิงพร้อมกันทั้งหมด — มีแค่ข้อมูลฟอร์มที่ต้องรู้ตั้งค่าสาธารณูปโภคก่อน จึงต่อท้ายตั้งค่าตัวเดียว
       // พูลเดือนก่อนดึงมาเผื่อไว้เลย (ใช้ตอนงวดนี้ยังไม่บันทึก) ไม่ต้องรออีกรอบ
@@ -128,6 +131,8 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
       const posOnly = pool && !(pool.entries || []).length && !(pool.deductions || []).length;
       if (pool && !posOnly) {
         setDedCarried(false);
+        const sa = (pool.deductions || []).filter((d) => d.auto);
+        setSavedAuto(sa.length ? sa : null);
         setPosProfit(pool.posProfit ?? '');
         setPosItems(Array.isArray(pool.posItems) ? pool.posItems : []);
         setPosImport(pool.posImport || null);
@@ -141,6 +146,7 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
         setEntries(em);
         setSavedAt(pool.updatedAt || pool.createdAt || null);
       } else {
+        setSavedAuto(null);
         setPosProfit(pool?.posProfit ? pool.posProfit : ''); setPosItems(Array.isArray(pool?.posItems) ? pool.posItems : []); setPosImport(pool?.posImport || null);
         setNote(pool?.note || ''); setSavedAt(null); setSaved2({});
         // เดือนใหม่ที่ยังไม่เคยบันทึก → ดึง "รายการหัก" จากเดือนก่อนหน้ามาตั้งต้น (รายการเหมือนเดิม เปลี่ยนแค่ตัวเลข)
@@ -191,7 +197,8 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
 
   // ---- คำนวณ ----
   // สาธารณูปโภค: รายจ่าย (บิลที่เลือก) vs รายรับจากผู้เช่า → รายการหักอัตโนมัติ
-  const util = useMemo(() => computeUtility(utilCfg, periodForms, formHistory, { year, month }), [utilCfg, periodForms, formHistory, year, month]);
+  // งวดที่บันทึกคอมแล้ว → ล็อกตามยอดที่บันทึก (ยกเว้นกด "คำนวณใหม่") · ยังไม่บันทึก → ยอดเดือนงวดนี้ ไม่มีจึงใช้เดือนก่อน (ยืนยันตอนบันทึก)
+  const util = useMemo(() => computeUtility(utilCfg, periodForms, formHistory, { year, month }, { frozen: utilUnlocked ? null : savedAuto }), [utilCfg, periodForms, formHistory, year, month, savedAuto, utilUnlocked]);
   const autoDeds = util.deductions;
   const utilFormSet = useMemo(() => new Set(utilCfg?.enabled ? utilityFormIds(utilCfg) : []), [utilCfg]);
   const saveUtilCfg = async (cfg) => {
@@ -294,6 +301,14 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
 
   const save = async () => {
     if (poolValue < 0) { alert(`กองกลางก้อนที่ 1 ติดลบ (${fmtMoney(poolValue)}) — รายการหักมากกว่ากำไร POS\nตรวจตัวเลขก่อนบันทึก`); return; }
+    // ยอดสาธารณูปโภคของเดือนนี้ยังไม่มา ใช้ยอดเดือนก่อนแทน → ต้องยืนยัน
+    if (util.fallbacks.length) {
+      const lines = util.fallbacks.map((x) => {
+        const usedBy = usedSources[`${x.srcKey}@${periodKey(x.period)}`];
+        return `• ${x.label}${x.sub ? ` ${x.sub}` : ''}: ใช้ยอด ${periodLabel(x.period)} ${fmtMoney(x.raw)}${usedBy ? ` ⚠ เคยใช้คิดคอมงวด ${usedBy.map(periodLabel).join(', ')} แล้ว` : ''}`;
+      });
+      if (!window.confirm(`ยอดของงวด ${periodLabel({ year, month })} ยังไม่มา ${util.fallbacks.length} รายการ — จะใช้ยอดเดือนก่อนแทน:\n\n${lines.join('\n')}\n\nยืนยันบันทึกด้วยยอดนี้? (ยกเลิก = ไปกรอกบิลที่หน้า "ส่งข้อมูล" ก่อน)`)) return;
+    }
     setSaving(true);
     try {
       // เงินเดือนงวดนี้อาจถูกทำ/แก้หลังจากเปิดหน้านี้ → ดึงใหม่ก่อน ถ้าเปลี่ยนให้ผู้ใช้ดูวันหยุดใหม่ก่อนบันทึก (ไม่งั้นจะ sync ยอดเก่า)
@@ -303,6 +318,8 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
         alert('เงินเดือนงวดนี้ถูกแก้หลังจากเปิดหน้านี้ — อัปเดตวันหยุดเกินให้แล้ว ตรวจตัวเลขแล้วกด "บันทึกคอม" อีกครั้ง');
         return;
       }
+      // snapshot = ยอดรายบัญชีตอนบันทึก → ล็อกงวดนี้ (เปิดดูทีหลังเห็นตัวเลขเดิมแม้บิลใหม่มา)
+      const savedAutoNow = autoDeds.map((d) => ({ label: d.label, amount: d.amount, auto: d.auto, sources: d.sources, ...(d.snapshot ? { snapshot: d.snapshot } : {}) }));
       const entryList = bizEmployees
         .map((e) => {
           const r = calcById[e.id] || {};
@@ -324,11 +341,12 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
         posImport: posImport || null,
         pool2Total: calc.totals.base2,
         // srcKey = ฟอร์ม.ช่อง ที่ตัวเลขมาจาก (ถ้ากดจากข้อมูลผู้จัดการ) — เดือนถัดไปจะได้จับคู่ถูกแม้เปลี่ยนชื่อช่อง
-        deductions: [...autoDeds.map((d) => ({ label: d.label, amount: d.amount, auto: d.auto, sources: d.sources })), ...deductions.map((d) => ({ label: d.label || '', amount: Number(d.amount) || 0, ...(d.srcKey ? { srcKey: d.srcKey } : {}), ...(d.srcKey && d.srcPeriod ? { srcPeriod: d.srcPeriod } : {}) }))],
+        deductions: [...savedAutoNow, ...deductions.map((d) => ({ label: d.label || '', amount: Number(d.amount) || 0, ...(d.srcKey ? { srcKey: d.srcKey } : {}), ...(d.srcKey && d.srcPeriod ? { srcPeriod: d.srcPeriod } : {}) }))],
         entries: entryList, note: note.trim() || null,
       });
       if (!ok) return;
       setSavedAt(new Date().toISOString()); setDedCarried(false);
+      setSavedAuto(savedAutoNow.length ? savedAutoNow : null); setUtilUnlocked(false);
       const s2 = {}; entryList.forEach((x) => { s2[x.employeeId] = x.amount2; }); setSaved2(s2);
       // ยอดของรายการที่ปักหมุดเปลี่ยน (เช่น ช้อนส้อมเดือนนี้ 6,000) → เดือนถัดไปเติมยอดใหม่นี้ให้
       const pinnedNow = deductions.filter((d) => d.fixed && String(d.label || '').trim()).map((d) => ({ label: String(d.label).trim(), amount: Number(d.amount) || 0 }));
@@ -441,7 +459,8 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
               <p className="text-xs text-stone-400 mt-1">{posImport ? 'เติมจากไฟล์ที่นำเข้า — แก้ทับได้' : 'นำเข้าไฟล์ด้านบน หรือกรอกเอง'} · <span className="text-emerald-700">บันทึกอัตโนมัติ{posSavedAt ? ` ${fmt(posSavedAt)}` : ''}</span> (เปลี่ยนหน้า/รีเฟรชไม่หาย)</p>
             </FormField>
           </div>
-          <UtilityPanel config={utilCfg} result={util} forms={periodForms} usedSources={usedSources} period={{ year, month }} onSaveConfig={saveUtilCfg} disabled={saving || loading} />
+          <UtilityPanel config={utilCfg} result={util} forms={periodForms} usedSources={usedSources} period={{ year, month }} onSaveConfig={saveUtilCfg} disabled={saving || loading}
+            lockable={!!savedAuto} unlocked={utilUnlocked} savedAt={savedAt} onUnlock={() => setUtilUnlocked(true)} onRelock={() => setUtilUnlocked(false)} />
           {periodForms.length > 0 && (
             <div className="rounded-lg border border-sky-200 bg-sky-50/50 p-3 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">

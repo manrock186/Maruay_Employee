@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { Zap, Settings2, AlertTriangle, TrendingDown, TrendingUp } from 'lucide-react';
-import { fmtMoney } from '../lib/payroll.js';
+import { Zap, Settings2, AlertTriangle, TrendingDown, TrendingUp, Lock, RotateCcw } from 'lucide-react';
+import { fmtMoney, fmt } from '../lib/payroll.js';
 import { periodLabel, periodKey } from '../lib/dataForms.js';
 import { UTILITY_MODES, refOf, utilityCandidates } from '../lib/utility.js';
 import { groupTone } from './DataFormFields.jsx';
@@ -8,11 +8,13 @@ import { Modal } from '../ui/index.jsx';
 
 // ============ กล่อง "สาธารณูปโภค" ในหน้าคอม: รายจ่าย (บิลที่เลือก) vs รายรับจากผู้เช่า → กำไร/ขาดทุน → รายการหักอัตโนมัติ ============
 // result = computeUtility(...) · usedSources: `${srcKey}@YYYY-MM` -> [{year, month}] งวดคอมอื่นที่เคยใช้ยอดเดียวกันแล้ว
-function UtilityPanel({ config, result, forms, usedSources = {}, period, onSaveConfig, disabled }) {
+// lockable = งวดนี้บันทึกคอมแล้ว (มียอดที่บันทึกให้ล็อก) · unlocked = ผู้ใช้กด "คำนวณใหม่" (ยังไม่บันทึก)
+function UtilityPanel({ config, result, forms, usedSources = {}, period, onSaveConfig, disabled, lockable, unlocked, savedAt, onUnlock, onRelock }) {
   const [editing, setEditing] = useState(false);
   const usedOf = (x) => (x.has ? usedSources[`${x.srcKey}@${periodKey(x.period)}`] : null);
   const tag = (x) => {
     if (!x.has) return <span className="text-[10px] px-1 rounded bg-stone-100 text-stone-500">ยังไม่มียอด</span>;
+    if (x.fallback) return <span className="text-[10px] px-1 rounded bg-amber-100 text-amber-800 font-medium" title={`บิล ${periodLabel(period)} ยังไม่มา — ใช้ยอด ${periodLabel(x.period)} แทน`}>แทนด้วย {periodLabel(x.period)}{x.status !== 'submitted' ? ' ร่าง' : ''}</span>;
     const other = x.period.year !== period.year || x.period.month !== period.month;
     const draft = x.status !== 'submitted';
     return (other || draft) ? <span className={`text-[10px] px-1 rounded ${draft ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>{periodLabel(x.period)}{draft ? ' ร่าง' : ''}</span> : null;
@@ -20,7 +22,7 @@ function UtilityPanel({ config, result, forms, usedSources = {}, period, onSaveC
   const Row = ({ x, income }) => {
     const used = usedOf(x);
     return (
-      <div className={`flex items-center gap-2 text-xs py-1 border-b border-stone-100 last:border-0 ${used ? 'bg-rose-50 -mx-2 px-2 rounded' : ''}`} title={used ? `ยอดนี้เคยใช้คิดคอมงวด ${used.map(periodLabel).join(', ')} แล้ว` : ''}>
+      <div className={`flex items-center gap-2 text-xs py-1 border-b border-stone-100 last:border-0 ${used ? 'bg-rose-50 -mx-2 px-2 rounded' : x.fallback ? 'bg-amber-50 -mx-2 px-2 rounded' : ''}`} title={used ? `ยอดนี้เคยใช้คิดคอมงวด ${used.map(periodLabel).join(', ')} แล้ว` : ''}>
         {x.group && !income && <span className={`shrink-0 w-1.5 h-4 rounded-full ${groupTone(x.group).dot}`} />}
         <span className="flex-1 min-w-0 truncate text-stone-700">{x.label}{x.sub && <span className="text-stone-400"> · {x.sub}</span>}</span>
         {used && <span className="text-[10px] px-1 rounded bg-rose-100 text-rose-800 flex items-center gap-0.5"><AlertTriangle className="w-3 h-3" />ใช้แล้ว {used.map(periodLabel).join(', ')}</span>}
@@ -40,7 +42,19 @@ function UtilityPanel({ config, result, forms, usedSources = {}, period, onSaveC
         <div className="flex items-center gap-1.5 text-sm font-medium text-stone-800"><Zap className="w-4 h-4 text-yellow-600" />สาธารณูปโภค (น้ำ-ไฟ-เน็ต-โทร) — รายจ่าย เทียบ รายรับจากผู้เช่า</div>
         <button type="button" onClick={() => setEditing(true)} disabled={disabled} className="text-xs px-2 py-1 bg-white hover:bg-stone-50 border border-stone-200 rounded-md text-stone-600 flex items-center gap-1 disabled:opacity-50"><Settings2 className="w-3.5 h-3.5" />เลือกรายการ / วิธีหัก</button>
       </div>
-      {!config?.enabled ? (
+      {result.locked && (
+        <div className="flex items-center justify-between gap-2 flex-wrap rounded-md bg-stone-100 border border-stone-200 px-3 py-2 text-xs text-stone-700">
+          <span className="flex items-center gap-1.5"><Lock className="w-3.5 h-3.5 text-stone-500" />ล็อกยอดตามที่บันทึกคอม{savedAt ? ` ${fmt(savedAt)}` : ''} — บิลที่มาทีหลังจะไม่เปลี่ยนยอดงวดนี้ (จ่ายไปแล้ว)</span>
+          {onUnlock && <button type="button" disabled={disabled} onClick={() => { if (window.confirm(`คำนวณสาธารณูปโภคงวด ${periodLabel(period)} ใหม่จากบิลปัจจุบัน?\n\nงวดนี้บันทึกคอม (และอาจจ่ายไปแล้ว) — ยอดหักจะเปลี่ยนเมื่อกด "บันทึกคอม" อีกครั้งเท่านั้น`)) onUnlock(); }} className="px-2 py-1 bg-white hover:bg-stone-50 border border-stone-300 rounded-md text-stone-600 flex items-center gap-1 disabled:opacity-50"><RotateCcw className="w-3 h-3" />คำนวณใหม่จากบิลปัจจุบัน</button>}
+        </div>
+      )}
+      {lockable && unlocked && (
+        <div className="flex items-center justify-between gap-2 flex-wrap rounded-md bg-amber-100 border border-amber-300 px-3 py-2 text-xs text-amber-900">
+          <span>กำลังคำนวณใหม่จากบิลปัจจุบัน — ยังไม่บันทึก (ยอดเดิมที่บันทึกยังอยู่จนกว่าจะกด "บันทึกคอม")</span>
+          {onRelock && <button type="button" disabled={disabled} onClick={onRelock} className="px-2 py-1 bg-white hover:bg-stone-50 border border-amber-300 rounded-md flex items-center gap-1 disabled:opacity-50"><Lock className="w-3 h-3" />กลับไปใช้ยอดที่บันทึก</button>}
+        </div>
+      )}
+      {!config?.enabled && !result.locked ? (
         <p className="text-xs text-stone-500">ยังไม่เปิดใช้ — กด "เลือกรายการ / วิธีหัก" เพื่อเลือกบิลที่เป็นรายจ่าย และรายรับจากผู้เช่า</p>
       ) : (
         <>
@@ -62,8 +76,10 @@ function UtilityPanel({ config, result, forms, usedSources = {}, period, onSaveC
             <div>วิธีหักกองกลาง: <b>{modeLabel}</b></div>
             {result.deductions.map((d) => <div key={d.auto} className="flex justify-between"><span>→ {d.label}</span><span className="tabular-nums font-medium">{d.amount < 0 ? `+${fmtMoney(-d.amount)}` : `−${fmtMoney(d.amount)}`}</span></div>)}
             {(result.missingExpense > 0 || result.missingIncome > 0) && <div className="text-amber-700">⚠ ยังไม่มียอด: บิล {result.missingExpense} บัญชี · รายรับ {result.missingIncome} รายการ (นับเป็น 0)</div>}
-            {usedCount > 0 && <div className="text-rose-700 font-medium">⚠ {usedCount} ยอดเคยใช้คิดคอมงวดก่อนแล้ว (แถวสีแดง) — บิลเดือนใหม่อาจยังไม่มา ระวังหักซ้ำ</div>}
-            <div className="text-stone-400">ใช้ยอดล่าสุดที่มีของแต่ละช่อง (ไม่เกินเดือนถัดจากงวด) · ป้ายฟ้า = ยอดมาจากเดือนอื่น · รายการหักชุดนี้คำนวณให้อัตโนมัติ แก้มือไม่ได้</div>
+            {result.fallbacks.length > 0 && <div className="text-amber-800 font-medium">⚠ ยอดงวด {periodLabel(period)} ยังไม่มา {result.fallbacks.length} รายการ (แถวสีส้ม) — ใช้ยอดเดือนก่อนแทน · จะถามยืนยันตอนกด "บันทึกคอม" · ถ้าบิลมาแล้วให้กรอกที่หน้า "ส่งข้อมูล" ก่อน</div>}
+            {usedCount > 0 && <div className="text-rose-700 font-medium">⚠ {usedCount} ยอดเคยใช้คิดคอมงวดอื่นแล้ว (แถวสีแดง) — ระวังหักซ้ำ</div>}
+            {result.legacyLocked && <div className="text-stone-500">งวดนี้บันทึกก่อนระบบเก็บยอดรายบัญชี — ยอดรายบัญชีด้านบนดึงจากเดือนที่ใช้ตอนบันทึก{result.mismatch ? ' (ผู้จัดการแก้ตัวเลขทีหลัง จึงอาจไม่ตรงกับยอดรวม)' : ''} · ยอดรวมและยอดหัก = ตามที่บันทึกจริง</div>}
+            <div className="text-stone-400">{result.locked ? 'ยอดตามที่บันทึกคอมงวดนี้' : `ใช้ยอดของเดือน ${periodLabel(period)} · ไม่มีจึงใช้เดือนก่อน (ป้ายส้ม)`} · ป้ายฟ้า = ยอดมาจากเดือนอื่น · รายการหักชุดนี้คำนวณให้อัตโนมัติ แก้มือไม่ได้</div>
           </div>
         </>
       )}
