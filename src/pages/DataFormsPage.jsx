@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ClipboardList, FileText, Plus, Trash2, Check, Send, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Pencil, UserCheck, AlertCircle, Table2, CalendarRange, List, DownloadCloud, AlertTriangle } from 'lucide-react';
 import { MONTH_NAMES, fmt, fmtMoney } from '../lib/payroll.js';
-import { FIELD_TYPES, COLUMN_TYPES, SOURCES, newKey, normalizeFields, isLedgerTable, answerProgress, isSubmitted, editedAfterSubmit, prevPeriod, nextPeriod, missingItems, periodLabel, LAST_DAY, formOffset, clampDueDay, formDuePeriod, formDueDate, dueRuleLabel } from '../lib/dataForms.js';
+import { FIELD_TYPES, COLUMN_TYPES, SOURCES, newKey, normalizeFields, isLedgerTable, answerProgress, isSubmitted, editedAfterSubmit, prevPeriod, nextPeriod, missingItems, periodLabel, LAST_DAY, formOffset, clampDueDay, formDuePeriod, formDueDate, dueRuleLabel, bigChanges, CHANGE_WARN_PCT } from '../lib/dataForms.js';
 import { FieldInput } from '../components/DataFormFields.jsx';
 import { buildFromFeed, mergePatch, editedFromAuto, autoKeyLabel, ymLabel } from '../lib/propertyFeed.js';
 import { Modal, FormField, FormActions, EmptyState, PageHeader } from '../ui/index.jsx';
@@ -141,6 +141,8 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
     if (!form) return;
     if (!histReady) { alert('กำลังโหลดข้อมูลเดือนก่อน ๆ เพื่อตรวจความครบ — รอสักครู่แล้วกดใหม่'); return; }
     if (status === 'submitted' && progress.missingRequired.length) { alert(`กรุณากรอกช่องที่จำเป็นก่อนส่ง: ${progress.missingRequired.join(', ')}`); return; }
+    const changes = status === 'submitted' ? bigChanges(fields, answers, prevSub?.answers) : [];
+    if (changes.length && !window.confirm(`ตัวเลขต่างจากเดือนก่อนเกิน ${CHANGE_WARN_PCT}% ${changes.length} ช่อง — ตรวจว่าพิมพ์เลขศูนย์ขาด/เกินหรือเปล่า:\n${changes.slice(0, 12).map((x) => `• ${x.label}: ${fmtMoney(x.cur)} (เดือนก่อน ${fmtMoney(x.prev)}, ${x.pct > 0 ? '+' : ''}${x.pct}%)`).join('\n')}${changes.length > 12 ? '\n…' : ''}\n\nตัวเลขถูกต้อง ส่งเลยไหม?`)) return;
     if (status === 'submitted' && missing.length && !window.confirm(`ข้อมูลยังไม่ครบ ${missing.length} ช่อง:\n${missing.slice(0, 12).map((x) => `• ${x}`).join('\n')}${missing.length > 12 ? '\n…' : ''}\n\nส่งไปก่อนไหม? (ระบบจะเตือนให้กรอกเพิ่ม และแจ้งเจ้าของว่ายังขาด)`)) return;
     setSaving(true);
     const nowISO = new Date().toISOString();

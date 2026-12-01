@@ -1,13 +1,24 @@
 import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { fmtMoney } from '../lib/payroll.js';
-import { isDynamicTable, isLedgerTable, rowGroups, resolvePlaceholder, MONTH_TH, tableShapeMismatch, tableRows, tableColumnTotals, isBlank } from '../lib/dataForms.js';
+import { isDynamicTable, isLedgerTable, rowGroups, resolvePlaceholder, MONTH_TH, tableShapeMismatch, tableRows, tableColumnTotals, isBlank, changeVsPrev, CHANGE_WARN_PCT } from '../lib/dataForms.js';
 
 // ============ ช่องกรอกของแบบฟอร์มข้อมูล (ใช้ร่วมกันหน้า "ส่งข้อมูล" และหน้าคอม) ============
 const inputCls = 'w-full px-3 py-2 border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-100 disabled:text-stone-500';
 const cellCls = 'w-full min-w-[7rem] px-2 py-1.5 border border-stone-200 rounded-md text-sm text-right focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-50';
 // ค่าของเดือนก่อนไว้ดูเทียบ — จัดรูปเงินเฉพาะช่องตัวเลข (ข้อความอย่างเลขมิเตอร์/เบอร์โทรไม่ใช่เงิน)
 const prevHint = (v, type) => (isBlank(v) ? '' : `เดือนก่อน ${type === 'number' ? fmtMoney(v) : String(v)}`);
+
+// ข้อความเตือนใต้ช่องเมื่อยอดต่างจากเดือนก่อนเกิน CHANGE_WARN_PCT% (ไม่บล็อก — ตอนกด "ส่ง" จะถามยืนยันอีกที)
+const warnCls = '!border-orange-500 !bg-orange-50 ring-1 ring-orange-400';
+function ChangeWarn({ w, compact }) {
+  if (!w) return null;
+  return (
+    <p className={`text-orange-700 ${compact ? 'text-[11px] mt-0.5 text-right leading-tight' : 'text-xs mt-1'}`}>
+      ⚠ {w.pct > 0 ? 'มากกว่า' : 'น้อยกว่า'}เดือนก่อน {Math.abs(w.pct)}%{compact ? '' : ` (เดือนก่อน ${fmtMoney(w.prev)})`} — ตรวจจำนวนศูนย์อีกครั้ง
+    </p>
+  );
+}
 
 // ---- สีประจำกลุ่ม (ค่าไฟ / ค่าน้ำ / อินเทอร์เน็ต / โทรศัพท์ …) ให้ดูแยกกันชัด ----
 // ใช้สีที่ไม่ผูกกับธีม (emerald/amber ถูก map เป็นสีธีม) · class ต้องเขียนเต็มให้ Tailwind เห็น
@@ -64,7 +75,8 @@ function FieldInput({ field, value, onChange, prevValue, disabled, period, ledge
     return <div>{label}<textarea id={id} rows={3} value={value ?? ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} className={`${inputCls} resize-y`} />{hint}</div>;
   }
   if (field.type === 'number') {
-    return <div>{label}<MoneyInput id={id} value={value} onChange={onChange} disabled={disabled} placeholder={isBlank(prevValue) ? '0' : fmtComma(prevValue)} className={`${inputCls} text-right tabular-nums`} />{hint}</div>;
+    const w = changeVsPrev(value, prevValue);
+    return <div>{label}<MoneyInput id={id} value={value} onChange={onChange} disabled={disabled} placeholder={isBlank(prevValue) ? '0' : fmtComma(prevValue)} className={`${inputCls} text-right tabular-nums ${w ? warnCls : ''}`} /><ChangeWarn w={w} />{hint}</div>;
   }
   if (field.type === 'date') {
     return <div>{label}<input id={id} type="date" value={value ?? ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} className={inputCls} />{hint}</div>;
@@ -95,8 +107,8 @@ function MoneyInput({ value, onChange, className, ...rest }) {
 }
 
 // เซลล์กรอกของตาราง (ใช้ทั้งแบบรายการเป็นแถว และแบบทั้งปี)
-function CellInput({ col, value, onChange, placeholder, title, disabled, compact }) {
-  const base = compact ? 'w-full min-w-[6.5rem] px-2 py-1 bg-white border border-stone-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-50' : cellCls;
+function CellInput({ col, value, onChange, placeholder, title, disabled, compact, warn }) {
+  const base = `${compact ? 'w-full min-w-[6.5rem] px-2 py-1 bg-white border border-stone-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-50' : cellCls}${warn ? ` ${warnCls}` : ''}`;
   if (col.type === 'number') return <MoneyInput value={value} onChange={onChange} disabled={disabled} placeholder={placeholder && placeholder !== '0' ? fmtComma(placeholder) : '0'} title={title} className={`${base} text-right tabular-nums`} />;
   return <input type="text" value={value ?? ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} placeholder={placeholder || ''} title={title} className={`${base} text-left`} />;
 }
@@ -154,9 +166,12 @@ function TableInput({ field, value, onChange, prevValue, disabled, period }) {
                     const pv = dynamic ? undefined : prevCell(r.key, c.key);
                     // ช่องข้อความที่ตั้งค่าจางไว้ (เช่น รอบเดือน = {month}) ใช้ค่าจางนั้น ไม่เอาข้อความเดือนก่อนมาโชว์ให้สับสน
                     const ph = c.type === 'number' ? (isBlank(pv) ? '0' : String(pv)) : (c.placeholder ? resolvePlaceholder(c.placeholder, period) : (isBlank(pv) ? '' : String(pv)));
+                    const w = c.type === 'number' && !dynamic ? changeVsPrev(r.cells[c.key], pv) : null;
                     return (
-                      <td key={c.key} className="px-1.5 py-1">
-                        <CellInput col={c} value={r.cells[c.key]} onChange={(v) => setCell(r.key, c.key, v)} disabled={disabled} placeholder={ph} title={isBlank(pv) ? '' : `เดือนก่อน ${c.type === 'number' ? fmtMoney(pv) : pv}`} />
+                      <td key={c.key} className="px-1.5 py-1 align-top">
+                        <CellInput col={c} value={r.cells[c.key]} onChange={(v) => setCell(r.key, c.key, v)} disabled={disabled} placeholder={ph} warn={!!w}
+                          title={isBlank(pv) ? '' : `เดือนก่อน ${c.type === 'number' ? fmtMoney(pv) : pv}${w ? ` · ต่างกันเกิน ${CHANGE_WARN_PCT}%` : ''}`} />
+                        <ChangeWarn w={w} compact />
                       </td>
                     );
                   })}

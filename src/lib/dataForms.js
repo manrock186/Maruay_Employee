@@ -61,6 +61,42 @@ function tableRows(field, value) {
   return (field.rows || []).map((r) => ({ key: r.key, label: r.label, sub: r.sub || '', group: r.group || '', hint: r.hint || '', cells: v[r.key] || {} }));
 }
 
+// ---- เตือนตัวเลขที่ต่างจากเดือนก่อนมาก (กันพิมพ์ 0 ขาด/เกิน เช่น 198,000 → 19,800) ----
+// เทียบเฉพาะช่อง number และเซลล์ตัวเลขของตารางแถวคงที่ (แถวเดียวกัน = รายการเดียวกัน)
+// ไม่เทียบ: ตารางเพิ่มแถวเอง (แถวที่ 1 แต่ละเดือนเป็นคนละห้อง) · ตาราง ledger (ดูทั้งปีอยู่แล้ว) · ช่องว่าง · เดือนก่อนว่าง/เป็น 0
+const CHANGE_WARN_PCT = 50;
+const numOrNull = (v) => { if (isBlank(v)) return null; const n = Number(String(v).replace(/,/g, '')); return Number.isFinite(n) ? n : null; };
+function changeVsPrev(cur, prev, pct = CHANGE_WARN_PCT) {
+  const c = numOrNull(cur); const p = numOrNull(prev);
+  if (c == null || p == null || p === 0) return null;
+  const diffPct = ((c - p) / Math.abs(p)) * 100;
+  return Math.abs(diffPct) > pct ? { cur: c, prev: p, pct: Math.round(diffPct) } : null;
+}
+// รายการช่องที่ต่างจากเดือนก่อนเกินเกณฑ์ → [{ label, cur, prev, pct }]
+function bigChanges(fields, answers, prevAnswers, pct = CHANGE_WARN_PCT) {
+  const out = [];
+  (fields || []).forEach((f) => {
+    if (f.type === 'number') {
+      const w = changeVsPrev(answers?.[f.key], prevAnswers?.[f.key], pct);
+      if (w) out.push({ label: f.label || f.key, ...w });
+      return;
+    }
+    if (f.type !== 'table' || isDynamicTable(f) || isLedgerTable(f)) return;
+    const prevRows = tableRows(f, prevAnswers?.[f.key]);
+    const numCols = (f.columns || []).filter((c) => c.type === 'number');
+    tableRows(f, answers?.[f.key]).forEach((r) => {
+      const pr = prevRows.find((x) => x.key === r.key);
+      numCols.forEach((c) => {
+        const w = changeVsPrev(r.cells[c.key], pr?.cells?.[c.key], pct);
+        if (!w) return;
+        const parts = [r.label || r.key, numCols.length > 1 ? (c.label || c.key) : ''].filter(Boolean);
+        out.push({ label: `${f.label ? `${f.label} — ` : ''}${parts.join(' · ')}`, ...w });
+      });
+    });
+  });
+  return out;
+}
+
 // ข้อความจางในช่อง text ของตาราง — แทน {month} {year} ด้วยงวดที่กำลังกรอก
 const MONTH_TH = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 const MONTH_ABBR = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -241,6 +277,9 @@ const dueRuleLabel = (form) => {
 
 export {
   missingItems,
+  CHANGE_WARN_PCT,
+  changeVsPrev,
+  bigChanges,
   FIELD_TYPES,
   COLUMN_TYPES,
   SOURCES,
