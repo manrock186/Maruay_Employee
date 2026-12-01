@@ -208,7 +208,7 @@ function printPayrollRegister({ business, groups, year, month }) {
         <td style="padding:5px 6px;border:1px solid #e7e5e4;white-space:nowrap;">${esc(dispName(e))}</td>
         <td style="padding:5px 6px;border:1px solid #e7e5e4;">${esc(r.position?.name || '—')}</td>`;
       if (!r.payroll) {
-        return `<tr>${lead}<td colspan="${cols.length}" style="padding:5px 6px;border:1px solid #e7e5e4;text-align:center;color:#a8a29e;font-style:italic;">ยังไม่ได้ทำเงินเดือน</td></tr>`;
+        return `<tr>${lead}<td colspan="${cols.length}" style="padding:5px 6px;border:1px solid #e7e5e4;text-align:center;color:#a8a29e;font-style:italic;">${r.noSalary ? 'ไม่มีเงินเดือนที่ธุรกิจนี้' : 'ยังไม่ได้ทำเงินเดือน'}</td></tr>`;
       }
       const p = r.payroll, c = r.calc;
       add(sub, p, c); add(grand, p, c);

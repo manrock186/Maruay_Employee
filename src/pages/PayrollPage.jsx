@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Users, Plus, Edit2, X, Layers, Calendar, Save, CheckCircle2, Clock, FileText, Wallet, Calculator, TrendingUp, TrendingDown, Sparkles, GripVertical } from 'lucide-react';
+import { Users, Plus, Edit2, X, Layers, Calendar, Save, CheckCircle2, Clock, FileText, Wallet, Calculator, TrendingUp, TrendingDown, Sparkles, GripVertical, AlertTriangle } from 'lucide-react';
 import { businessPositionId, businessBaseSalary, payrollBaseSalaryForBiz, salaryRateForBiz } from '../lib/business.js';
 import { dispName, isActive } from '../lib/format.js';
 import { monthlyHolidayQuota, holidayQuotaHint, isCalendarScheme } from '../lib/holidays.js';
@@ -211,6 +211,8 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
       position: positions.find((x) => x.id === businessPositionId(emp, activeBusinessId)),
       payroll: p || null,
       calc: p ? computePayroll(p, itemsByPayroll[p.id] || []) : null,
+      // ไม่มีเงินเดือนที่ธุรกิจนี้ (สังกัดเพิ่มเติม ไม่ได้แยกเงินเดือน) → รายงานไม่ต้องขึ้นว่า "ยังไม่ได้ทำ"
+      noSalary: !p && businessBaseSalary(emp, activeBusinessId) <= 0,
     };
   };
   const printGroups = useMemo(() => {
@@ -934,6 +936,12 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
 
   const eligible = useMemo(() => bizEmployees.filter((e) => Number(e.baseSalary) > 0), [bizEmployees]);
   const noSalaryCount = bizEmployees.length - eligible.length;
+  // คนที่ยังไม่มีแถวเงินเดือนงวดนี้ใน DB (หน้าจอโชว์ตัวเลขตั้งต้นให้ แต่ยังไม่ได้บันทึก)
+  // เดิม "บันทึกทั้งหมด" บันทึกเฉพาะแถวที่แก้ → คนที่ไม่มีอะไรต้องแก้ไม่เคยถูกบันทึก (พ.ย. 69 ค้าง 8 คน)
+  // รายงาน/สลิปขึ้น "ยังไม่ได้ทำเงินเดือน" และบันทึกคอมไม่เข้า (sync เฉพาะแถวที่มีอยู่)
+  // ไม่นับคนที่เงินเดือนที่ธุรกิจนี้เป็น 0 (สังกัดเพิ่มเติม ไม่ได้แยกเงินเดือน) — saveAll ข้ามอยู่แล้ว
+  const unsaved = useMemo(() => eligible.filter((e) => !payrollByEmp[e.id] && Number(drafts[e.id]?.baseSalary) > 0), [eligible, payrollByEmp, drafts]);
+  const pendingIds = useMemo(() => new Set([...touched, ...unsaved.map((e) => e.id)]), [touched, unsaved]);
 
   // ---- งานเสริมประจำที่ยังไม่อยู่ในเงินเดือน ----
   // ตอนสร้างแถวใหม่ระบบเติมให้เอง (ข้างบน) แต่ถ้าแถวเงินเดือนถูกสร้าง "ก่อน" ตั้งงานเสริมประจำของเดือนนั้น
@@ -1049,7 +1057,8 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
   const saveAll = async (override = {}) => {
     if (!ssoReady) { alert('โหลดข้อมูลประกันสังคมไม่สำเร็จ — รีเฟรชหน้าก่อนบันทึก (กันยอดประกันสังคมเป็น 0)'); return; }
     const drafts = override.drafts || draftsState;
-    const touched = override.touched || touchedState;
+    // บันทึกแถวที่แก้ + คนที่ยังไม่มีแถวเงินเดือน (ทั้งตอนกด "บันทึกทั้งหมด" และปุ่มอัปเดตค่าห้อง)
+    const touched = new Set([...(override.touched || touchedState), ...unsaved.map((e) => e.id)]);
     setSaving(true);
     try {
       const chk = findConflicts ? await findConflicts([...touched]) : { ok: true, names: [] };
@@ -1168,13 +1177,27 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
         <div className="text-sm text-stone-500">
           {touched.size > 0
             ? <span className="text-amber-700 font-medium">● แก้ไข {touched.size} คน ยังไม่บันทึก</span>
+            : unsaved.length > 0
+            ? <span className="text-orange-700 font-medium">● ยังไม่ได้บันทึกเงินเดือนงวดนี้ {unsaved.length} คน</span>
             : `พิมพ์ตัวเลขในช่อง → กด Enter ลงคนถัดไป${canReorder ? (isMobile ? ' · แตะค้างที่ชื่อเพื่อสลับลำดับ' : ' · ลากไอคอนจุดหน้าชื่อเพื่อสลับลำดับ') : ''}`}
           {noSalaryCount > 0 && <span className="ml-2 text-amber-600">({noSalaryCount} คนยังไม่ตั้งเงินเดือน)</span>}
         </div>
-        <button onClick={() => saveAll()} disabled={saving || touched.size === 0} className="flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 disabled:bg-stone-300 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium">
-          <Save className="w-4 h-4" />{saving ? 'กำลังบันทึก...' : `บันทึกทั้งหมด${touched.size > 0 ? ` (${touched.size})` : ''}`}
+        <button onClick={() => saveAll()} disabled={saving || pendingIds.size === 0} className="flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 disabled:bg-stone-300 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium">
+          <Save className="w-4 h-4" />{saving ? 'กำลังบันทึก...' : `บันทึกทั้งหมด${pendingIds.size > 0 ? ` (${pendingIds.size})` : ''}`}
         </button>
       </div>
+
+      {unsaved.length > 0 && (
+        <div className="mb-4 bg-orange-50 border border-orange-300 rounded-xl p-4">
+          <div className="text-sm font-medium text-orange-900 flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" />ยังไม่ได้บันทึกเงินเดือนงวดนี้ — {unsaved.length} คน</div>
+          <p className="text-xs text-orange-700 mt-0.5">ตัวเลขในตารางเป็นค่าตั้งต้นที่ยังไม่ได้บันทึก — รายงาน/สลิปจะขึ้นว่า "ยังไม่ได้ทำเงินเดือน" และคอมจะไม่เข้า · กด "บันทึกทั้งหมด" เพื่อบันทึกพร้อมกัน</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {unsaved.map((emp) => (
+              <span key={emp.id} className="text-xs bg-white rounded-lg px-2 py-1 border border-orange-100 text-stone-800"><span className="font-mono text-stone-400 mr-1">#{emp.employeeNumber}</span>{dispName(emp)}</span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {(roomMismatch.open.length > 0 || roomMismatch.locked.length > 0) && (
         <div className="mb-4 bg-amber-50 border border-amber-300 rounded-xl p-4">
