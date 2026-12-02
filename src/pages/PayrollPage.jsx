@@ -28,9 +28,12 @@ const holidayTone = (h) => (h.excess > 0 ? 'text-red-600' : h.excess < 0 ? 'text
 const fmtDaysUI = (n) => String(Math.round((Number(n) || 0) * 100) / 100);
 // ค่าที่จะบันทึกลงช่อง "หยุดจริง": ช่องว่าง = ยังไม่ได้กรอก → ใช้โควต้า (ถือว่าหยุดครบ ไม่มีผลกับเงิน)
 // ถ้าปล่อยให้ว่าง = 0 จะกลายเป็น "หยุดน้อยกว่าสิทธิ" แล้วได้เงินเพิ่มเท่าโควต้าโดยไม่ตั้งใจ
+// กลุ่มพิเศษท้ายตาราง: คนสังกัดธุรกิจอื่นที่ต้องรับ/จ่ายกับธุรกิจนี้ (งานเสริมที่นี่ · พักหอของธุรกิจนี้)
+const GUEST_GROUP = '__guest__';
+const GUEST_GROUP_NAME = 'ต่างธุรกิจ — รับเงินกับธุรกิจนี้';
 const takenOrQuota = (taken, quota) => ((taken === '' || taken == null) ? Math.max(0, Number(quota) || 0) : Math.max(0, Number(taken) || 0));
 
-function PayrollPage({ businesses, positions, employees, activeBusinessId, canReorder, deptOrder, publicHolidays = [], ops }) {
+function PayrollPage({ businesses, positions, employees, activeBusinessId, canReorder, deptOrder, publicHolidays = [], dormBusinessId = null, ops }) {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1); // 1-12
@@ -101,34 +104,56 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
     // entry ใหม่มี final (หลังหักวันหยุด+แบ่งในแผนก) · entry เก่าใช้ คอม1+คอม2
     const m = {}; (commissionPool?.entries || []).forEach((e) => { m[e.employeeId] = commissionEntryTotal(e); }); return m;
   }, [commissionPool]);
-  const roomRentMap = useMemo(() => roomRentMapFromPool(roomRentPool), [roomRentPool]);
+  // หอพักพนักงานเป็นของธุรกิจเดียว (app_settings) → ค่าห้องหักเฉพาะในเงินเดือนธุรกิจนั้น
+  // ธุรกิจอื่นไม่หัก (คนของเขาที่พักหอ ไปขึ้นในกลุ่ม "ต่างธุรกิจ" ของธุรกิจเจ้าของหอแทน) · ยังไม่ตั้งเจ้าของ = หักทุกธุรกิจแบบเดิม
+  const isDormBiz = !dormBusinessId || dormBusinessId === activeBusinessId;
+  const roomRentMap = useMemo(() => (isDormBiz ? roomRentMapFromPool(roomRentPool) : {}), [roomRentPool, isDormBiz]);
   const recurringTaskMap = useMemo(() => recurringTaskMapFromPool(recurringTaskPool), [recurringTaskPool]);
   const advanceMap = useMemo(() => advanceMapFromPool(advancePool), [advancePool]);
 
+  // ---- กลุ่ม "ต่างธุรกิจ" ----
+  // คนสังกัดธุรกิจอื่นที่ต้องรับ/จ่ายกับธุรกิจนี้: มีงานเสริมประจำที่นี่ · พักหอของธุรกิจนี้ · มีแถวเงินเดือนที่นี่อยู่แล้ว · หรือถูกเพิ่มเอง (งานเสริมไม่ประจำ)
+  // แถวเงินเดือนของเขาที่ธุรกิจนี้ = ฐาน 0 · มีแค่งานเสริม − ค่าห้อง (สุทธิติดลบได้ = ต้องเก็บเงินจากเขา)
+  const bizEmpIdSet = useMemo(() => new Set(bizEmployees.map((e) => e.id)), [bizEmployees]);
+  const [manualGuestIds, setManualGuestIds] = useState([]);
+  useEffect(() => { setManualGuestIds([]); }, [activeBusinessId, year, month]);
+  const guestEmployees = useMemo(() => {
+    if (!activeBusinessId) return [];
+    const ids = new Set([
+      ...Object.entries(recurringTaskMap || {}).filter(([, its]) => (its || []).some((it) => Number(it.amount))).map(([id]) => id),
+      ...Object.entries(roomRentMap || {}).filter(([, amt]) => Number(amt) > 0).map(([id]) => id),
+      ...payrolls.map((p) => p.employeeId),
+      ...manualGuestIds,
+    ]);
+    return [...ids]
+      .filter((id) => !bizEmpIdSet.has(id))
+      .map((id) => employees.find((e) => e.id === id))
+      .filter((e) => e && (isActive(e) || payrollEmpIds.has(e.id)))
+      .sort((a, b) => String(a.employeeNumber || '').localeCompare(String(b.employeeNumber || '')));
+  }, [activeBusinessId, recurringTaskMap, roomRentMap, payrolls, manualGuestIds, bizEmpIdSet, employees, payrollEmpIds]);
+  const guestIds = useMemo(() => new Set(guestEmployees.map((e) => e.id)), [guestEmployees]);
+  const allEmployees = useMemo(() => [...bizEmployees, ...guestEmployees], [bizEmployees, guestEmployees]);
+  const homeOf = useCallback((emp) => businesses.find((b) => b.id === emp?.businessId)?.name || '', [businesses]);
+  // คนที่เพิ่มเข้ากลุ่มต่างธุรกิจได้ (ทำงานอยู่ · ยังไม่อยู่ในตาราง)
+  const guestCandidates = useMemo(() => employees
+    .filter((e) => isActive(e) && !bizEmpIdSet.has(e.id) && !guestIds.has(e.id))
+    .sort((a, b) => homeOf(a).localeCompare(homeOf(b), 'th') || String(a.employeeNumber || '').localeCompare(String(b.employeeNumber || ''))),
+  [employees, bizEmpIdSet, guestIds, homeOf]);
+  const addGuest = (id) => {
+    if (!id) return;
+    if (dirtyRef.current) { alert('มีตัวเลขที่กรอกค้างไว้ยังไม่ได้บันทึก — กด "บันทึกทั้งหมด" ก่อน แล้วค่อยเพิ่มพนักงานต่างธุรกิจ'); return; }
+    setManualGuestIds((prev) => [...new Set([...prev, id])]);
+  };
+
   const totalNet = useMemo(() => {
-    return bizEmployees.reduce((sum, emp) => {
+    return allEmployees.reduce((sum, emp) => {
       const p = payrollByEmp[emp.id];
       if (!p) return sum;
       return sum + computePayroll(p, itemsByPayroll[p.id] || []).net;
     }, 0);
-  }, [bizEmployees, payrollByEmp, itemsByPayroll]);
+  }, [allEmployees, payrollByEmp, itemsByPayroll]);
 
   const finalizedCount = payrolls.filter((p) => p.status === 'finalized').length;
-
-  // คนต่างธุรกิจที่ถูกดึงมาทำ "งานเสริมประจำ" ของธุรกิจนี้ → ธุรกิจนี้เป็นคนจ่าย แต่เขาไม่ได้อยู่ใน payroll ของธุรกิจนี้
-  const bizEmpIdSet = useMemo(() => new Set(bizEmployees.map((e) => e.id)), [bizEmployees]);
-  const externalPayouts = useMemo(() => {
-    return Object.entries(recurringTaskMap || {})
-      .filter(([id]) => !bizEmpIdSet.has(id))
-      .map(([id, items]) => {
-        const emp = employees.find((e) => e.id === id);
-        const home = emp ? (businesses.find((b) => b.id === emp.businessId)?.name || '') : '';
-        const total = (items || []).reduce((s, it) => s + (Number(it.amount) || 0), 0);
-        return { id, name: emp ? dispName(emp) : '— ไม่พบ —', home, items: items || [], total };
-      })
-      .filter((x) => x.total > 0);
-  }, [recurringTaskMap, bizEmpIdSet, employees, businesses]);
-  const externalTotal = externalPayouts.reduce((s, x) => s + x.total, 0);
   // จัดกลุ่มตามโซนสำหรับโหมด "รายคน" (โหมดกรอกเร็วจัดกลุ่มเองข้างใน)
   // ต้องอยู่เหนือ early return ทุกอัน ไม่งั้นจำนวน hook เปลี่ยนตาม activeBusinessId → React พัง
   const listRows = useMemo(() => {
@@ -147,10 +172,11 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
       const bp = dp[b.id] == null ? Infinity : dp[b.id];
       return ap === bp ? a.name.localeCompare(b.name, 'th') : ap - bp;
     });
+    if (guestEmployees.length) gs.push({ id: GUEST_GROUP, name: GUEST_GROUP_NAME, rows: guestEmployees });
     const out = [];
     gs.forEach((g) => { out.push({ type: 'group', g }); g.rows.forEach((emp) => out.push({ type: 'emp', emp })); });
     return out;
-  }, [bizEmployees, positions, activeBusinessId, deptOrder]);
+  }, [bizEmployees, guestEmployees, positions, activeBusinessId, deptOrder]);
   // แถว draft ที่ยอดประกันสังคม/ส่วนบริษัท ไม่ตรงสูตร (เช่น สร้างก่อนแก้เรท หรือเพิ่มทะเบียนทีหลัง)
   // ssoReady: โหลดทะเบียน/เรทสำเร็จ (ไม่สำเร็จ = ห้ามบันทึก กันยอดเป็น 0) · ssoLive: งวดนี้ระบบดูแลยอด (ต.ค. 2569 เป็นต้นไป)
   const ssoReady = !ssoData.loading && ssoData.ok;
@@ -184,15 +210,15 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
   };
 
   // โหมด "รายคน": นับคนที่มีงานเสริมประจำยังไม่อยู่ในเงินเดือน (ใส่ทีเดียวทั้งหมดได้ที่โหมดกรอกเร็ว)
-  const listMissingRecurring = useMemo(() => bizEmployees.filter((e) => {
+  const listMissingRecurring = useMemo(() => allEmployees.filter((e) => {
     const p = payrollByEmp[e.id];
     return p && missingRecurringTasks(recurringTaskMap?.[e.id], itemsByPayroll[p.id]).length > 0;
-  }).length, [bizEmployees, payrollByEmp, itemsByPayroll, recurringTaskMap]);
+  }).length, [allEmployees, payrollByEmp, itemsByPayroll, recurringTaskMap]);
   // โหมด "รายคน": นับคนที่ค่าห้องในเงินเดือนไม่ตรงกับหน้าค่าห้องงวดนี้ (เฉพาะแถวที่ยังไม่ปิดงวด)
-  const listRoomMismatch = useMemo(() => bizEmployees.filter((e) => {
+  const listRoomMismatch = useMemo(() => allEmployees.filter((e) => {
     const p = payrollByEmp[e.id];
     return p && p.status !== 'finalized' && roomFeeDiffers(roomRentMap[e.id], p.roomFee);
-  }).length, [bizEmployees, payrollByEmp, roomRentMap]);
+  }).length, [allEmployees, payrollByEmp, roomRentMap]);
 
   if (!activeBusinessId) return (
     <div className="h-full overflow-auto"><PageHeader title="เงินเดือน" /><div className="p-4 md:p-8"><EmptyState icon={Wallet} title="เลือกธุรกิจที่ sidebar" description="เงินเดือนคำนวณแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
@@ -208,11 +234,12 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
     const p = payrollByEmp[emp.id];
     return {
       emp,
-      position: positions.find((x) => x.id === businessPositionId(emp, activeBusinessId)),
+      // คนต่างธุรกิจ: ช่องตำแหน่งในรายงานบอกธุรกิจต้นสังกัดแทน
+      position: guestIds.has(emp.id) ? { name: `ต่างธุรกิจ · ${homeOf(emp)}` } : positions.find((x) => x.id === businessPositionId(emp, activeBusinessId)),
       payroll: p || null,
       calc: p ? computePayroll(p, itemsByPayroll[p.id] || []) : null,
       // ไม่มีเงินเดือนที่ธุรกิจนี้ (สังกัดเพิ่มเติม ไม่ได้แยกเงินเดือน) → รายงานไม่ต้องขึ้นว่า "ยังไม่ได้ทำ"
-      noSalary: !p && businessBaseSalary(emp, activeBusinessId) <= 0,
+      noSalary: !p && !guestIds.has(emp.id) && businessBaseSalary(emp, activeBusinessId) <= 0,
     };
   };
   const printGroups = useMemo(() => {
@@ -242,7 +269,7 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
       if (!before || !now) return true;           // เพิ่งถูกสร้าง หรือถูกลบไป
       return String(before.updatedAt || '') !== String(now.updatedAt || '');
     });
-    return { ok: true, names: changed.map((id) => dispName(bizEmployees.find((e) => e.id === id) || {}) || id) };
+    return { ok: true, names: changed.map((id) => dispName(allEmployees.find((e) => e.id === id) || {}) || id) };
   };
 
   // กลับมาที่แท็บ = ดึงข้อมูลงวดนี้ใหม่ (ยกเว้นกำลังพิมพ์ค้าง หรือเปิด modal อยู่ จะได้ไม่ทับของที่ยังไม่บันทึก)
@@ -275,7 +302,7 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
         <button onClick={() => setShowPrintSlips(true)} disabled={payrolls.length === 0} className="flex items-center gap-2 px-4 py-2 bg-white border border-stone-300 hover:bg-stone-50 disabled:opacity-50 disabled:cursor-not-allowed text-stone-700 rounded-lg text-sm font-medium">
           <FileText className="w-4 h-4" /> พิมพ์สลิป
         </button>
-        <button onClick={printReport} disabled={bizEmployees.length === 0} className="flex items-center gap-2 px-4 py-2 bg-white border border-stone-300 hover:bg-stone-50 disabled:opacity-50 disabled:cursor-not-allowed text-stone-700 rounded-lg text-sm font-medium">
+        <button onClick={printReport} disabled={allEmployees.length === 0} className="flex items-center gap-2 px-4 py-2 bg-white border border-stone-300 hover:bg-stone-50 disabled:opacity-50 disabled:cursor-not-allowed text-stone-700 rounded-lg text-sm font-medium">
           <FileText className="w-4 h-4" /> พิมพ์รายงานรวม
         </button>
       </PageHeader>
@@ -297,34 +324,23 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
           <div className="flex gap-3">
             <div className="px-4 py-2 bg-white border border-stone-200 rounded-lg">
               <div className="text-xs text-stone-500">ทำแล้ว</div>
-              <div className="text-sm font-semibold text-stone-800">{payrolls.length}/{bizEmployees.length} คน {finalizedCount > 0 && <span className="text-emerald-600">(ปิดงวด {finalizedCount})</span>}</div>
+              <div className="text-sm font-semibold text-stone-800">{payrolls.length}/{allEmployees.length} คน {finalizedCount > 0 && <span className="text-emerald-600">(ปิดงวด {finalizedCount})</span>}</div>
             </div>
             <div className="px-4 py-2 bg-emerald-900 text-white rounded-lg">
               <div className="text-xs text-emerald-200">ยอดจ่ายรวม</div>
-              <div className="text-sm font-semibold">{fmtMoney(totalNet + externalTotal)} ฿</div>
+              <div className="text-sm font-semibold">{fmtMoney(totalNet)} ฿</div>
             </div>
           </div>
         </div>
 
-        {externalPayouts.length > 0 && (
-          <div className="mb-4 bg-amber-50 border border-amber-200 rounded-xl p-4">
-            <div className="flex items-center justify-between mb-1.5">
-              <div className="text-sm font-medium text-amber-900 flex items-center gap-1.5"><Sparkles className="w-4 h-4" />งานเสริมประจำ — จ่ายให้พนักงานต่างธุรกิจ</div>
-              <div className="text-sm font-semibold text-amber-900">รวม {fmtMoney(externalTotal)} ฿</div>
-            </div>
-            <p className="text-xs text-amber-700 mb-2">คนเหล่านี้สังกัดธุรกิจอื่น แต่มาทำงานเสริมประจำของ {bizName} — {bizName} เป็นคนจ่าย (เงินเดือนหลักของเขายังอยู่ที่ธุรกิจต้นสังกัด)</p>
-            <div className="space-y-1">
-              {externalPayouts.map((x) => (
-                <div key={x.id} className="flex items-center justify-between text-sm bg-white rounded-lg px-3 py-2 border border-amber-100">
-                  <div className="min-w-0">
-                    <span className="text-stone-800">{x.name}</span>
-                    {x.home && <span className="text-xs text-stone-400"> · {x.home}</span>}
-                    <span className="text-[11px] text-stone-400 block truncate">{x.items.map((it) => `${it.label} ${fmtMoney(it.amount)}`).join(' • ')}</span>
-                  </div>
-                  <span className="font-semibold text-amber-900 whitespace-nowrap">{fmtMoney(x.total)} ฿</span>
-                </div>
-              ))}
-            </div>
+        {mode === 'quick' && guestCandidates.length > 0 && (
+          <div className="mb-4 flex items-center gap-2 flex-wrap text-sm">
+            <span className="text-stone-500">งานเสริมไม่ประจำของคนต่างธุรกิจ:</span>
+            <select value="" onChange={(e) => addGuest(e.target.value)} className="px-3 py-1.5 border border-stone-300 rounded-lg bg-white text-sm">
+              <option value="">+ เพิ่มพนักงานต่างธุรกิจเข้าตาราง</option>
+              {guestCandidates.map((e) => <option key={e.id} value={e.id}>{homeOf(e)} · #{e.employeeNumber} {dispName(e)}</option>)}
+            </select>
+            <span className="text-xs text-stone-400">เพิ่มแล้วใส่งานเสริมที่ช่อง "รายการ" ของเขา แล้วกดบันทึก</span>
           </div>
         )}
 
@@ -351,11 +367,11 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
         )}
         {loading || ssoData.loading ? (
           <div className="text-center py-16 text-stone-400">กำลังโหลด...</div>
-        ) : bizEmployees.length === 0 ? (
+        ) : allEmployees.length === 0 ? (
           <EmptyState icon={Users} title="ยังไม่มีพนักงาน" description="เพิ่มพนักงานก่อนที่หน้า 'พนักงาน'" />
         ) : mode === 'quick' ? (
           <PayrollQuickEntry
-            bizEmployees={bizEmployees} positions={positions} deptOrder={deptOrder} canReorder={canReorder}
+            bizEmployees={allEmployees} guestIds={guestIds} homeOf={homeOf} positions={positions} deptOrder={deptOrder} canReorder={canReorder}
             payrollByEmp={payrollByEmp} itemsByPayroll={itemsByPayroll} commissionMap={commissionMap} roomRentMap={roomRentMap} recurringTaskMap={recurringTaskMap} advanceMap={advanceMap}
             year={year} month={month} businessId={activeBusinessId} publicHolidays={publicHolidays} ops={ops} ssoCalc={ssoCalc} ssoReady={ssoReady} ssoLive={ssoLive}
             onDirtyChange={(d) => { dirtyRef.current = d; }}
@@ -390,7 +406,8 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
               const calc = p ? computePayroll(p, itemsByPayroll[p.id] || []) : null;
               const pos = positions.find((x) => x.id === businessPositionId(emp, activeBusinessId));
               const bizBase = businessBaseSalary(emp, activeBusinessId);
-              const noSalary = !bizBase || bizBase <= 0;
+              const isGuest = guestIds.has(emp.id);
+              const noSalary = !isGuest && (!bizBase || bizBase <= 0);
               return (
                 <div key={emp.id} className={`bg-white rounded-xl border-2 ${p?.status === 'finalized' ? 'border-emerald-300' : 'border-stone-200'} p-4 flex items-center gap-4 hover:shadow-sm transition-all`}>
                   <Avatar photo={emp.photo} name={dispName(emp)} size={44} />
@@ -400,7 +417,7 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
                       <span className="font-medium text-stone-800 truncate">{dispName(emp)}</span>
                       {p?.status === 'finalized' && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-medium rounded"><CheckCircle2 className="w-2.5 h-2.5" />ปิดงวดแล้ว</span>}
                     </div>
-                    <div className="text-sm text-stone-500 truncate">{pos?.name || 'ยังไม่กำหนดตำแหน่ง'} • ฐาน {fmtMoney(bizBase)} ฿</div>
+                    <div className="text-sm text-stone-500 truncate">{isGuest ? <span className="text-orange-700">ต่างธุรกิจ · {homeOf(emp)} — งานเสริม/ค่าห้อง</span> : <>{pos?.name || 'ยังไม่กำหนดตำแหน่ง'} • ฐาน {fmtMoney(bizBase)} ฿</>}</div>
                   </div>
                   <div className="text-right">
                     {noSalary ? (
@@ -408,7 +425,7 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
                     ) : calc ? (
                       <>
                         <div className="text-xs text-stone-400">สุทธิ</div>
-                        <div className="font-semibold text-emerald-700">{fmtMoney(calc.net)} ฿</div>
+                        <div className={`font-semibold ${calc.net < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{fmtMoney(calc.net)} ฿</div>
                       </>
                     ) : (
                       <span className="text-xs text-stone-400">ยังไม่ทำ</span>
@@ -838,7 +855,7 @@ function PayrollEditor({ employee, existing, existingItems, year, month, busines
 }
 
 // ============ PAYROLL QUICK ENTRY (Spreadsheet / Cards) ============
-function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onDirtyChange, findConflicts, payrollByEmp, itemsByPayroll, commissionMap, roomRentMap, recurringTaskMap, advanceMap, year, month, businessId, publicHolidays = [], ops, ssoCalc, ssoReady = true, ssoLive = true, onSaved, onOpenDetail }) {
+function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => '', positions, deptOrder, canReorder, onDirtyChange, findConflicts, payrollByEmp, itemsByPayroll, commissionMap, roomRentMap, recurringTaskMap, advanceMap, year, month, businessId, publicHolidays = [], ops, ssoCalc, ssoReady = true, ssoLive = true, onSaved, onOpenDetail }) {
   const isMobile = useIsMobile();
   const [drafts, setDrafts] = useState({});
   const [touched, setTouched] = useState(() => new Set());
@@ -884,9 +901,11 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
       const p = payrollByEmp[emp.id];
       const its = p ? (itemsByPayroll[p.id] || []) : [];
       d[emp.id] = buildPayrollDraft(emp, p, its, year, month, businessId, publicHolidays);
-      if (!p && commissionMap && commissionMap[emp.id]) d[emp.id].commission = commissionMap[emp.id];
+      // คนต่างธุรกิจ (ยังไม่มีแถว): ฐาน 0 ไม่มีวันหยุด/คอม/ประกันสังคม — มีแค่งานเสริมกับค่าห้อง
+      if (!p && guestIds.has(emp.id)) Object.assign(d[emp.id], { baseSalary: 0, salaryRate: 0, holidayQuota: 0, holidayDaysTaken: 0, commission: 0 });
+      if (!p && !guestIds.has(emp.id) && commissionMap && commissionMap[emp.id]) d[emp.id].commission = commissionMap[emp.id];
       // ประกันสังคมของแถวใหม่ — คิดหลังใส่คอมแล้ว (ธุรกิจที่เปิด "นับค่าคอม" จะได้ยอดถูก)
-      if (!p) d[emp.id].socialSecurity = ssoCalc?.(emp.id, d[emp.id])?.employee ?? 0;
+      if (!p) d[emp.id].socialSecurity = guestIds.has(emp.id) ? 0 : (ssoCalc?.(emp.id, d[emp.id])?.employee ?? 0);
       if (!p && roomRentMap && roomRentMap[emp.id] != null) d[emp.id].roomFee = roomRentMap[emp.id];
       // งานเสริมประจำ → เติมเป็นรายการ bonus_task ให้คนที่ยังไม่ได้ทำเงินเดือนงวดนี้
       if (!p && recurringTaskMap && (recurringTaskMap[emp.id] || []).length) {
@@ -934,13 +953,15 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
     }
   };
 
-  const eligible = useMemo(() => bizEmployees.filter((e) => Number(e.baseSalary) > 0), [bizEmployees]);
+  const eligible = useMemo(() => bizEmployees.filter((e) => guestIds.has(e.id) || Number(e.baseSalary) > 0), [bizEmployees, guestIds]);
+  // คนต่างธุรกิจที่มีอะไรให้บันทึก (งานเสริม/เบิก/ค่าห้อง) — ไม่มีเลยไม่ต้องสร้างแถว
+  const guestHasData = (d) => !!d && ((d.items || []).some((i) => Number(i.amount)) || Number(d.roomFee) > 0);
   const noSalaryCount = bizEmployees.length - eligible.length;
   // คนที่ยังไม่มีแถวเงินเดือนงวดนี้ใน DB (หน้าจอโชว์ตัวเลขตั้งต้นให้ แต่ยังไม่ได้บันทึก)
   // เดิม "บันทึกทั้งหมด" บันทึกเฉพาะแถวที่แก้ → คนที่ไม่มีอะไรต้องแก้ไม่เคยถูกบันทึก (พ.ย. 69 ค้าง 8 คน)
   // รายงาน/สลิปขึ้น "ยังไม่ได้ทำเงินเดือน" และบันทึกคอมไม่เข้า (sync เฉพาะแถวที่มีอยู่)
   // ไม่นับคนที่เงินเดือนที่ธุรกิจนี้เป็น 0 (สังกัดเพิ่มเติม ไม่ได้แยกเงินเดือน) — saveAll ข้ามอยู่แล้ว
-  const unsaved = useMemo(() => eligible.filter((e) => !payrollByEmp[e.id] && Number(drafts[e.id]?.baseSalary) > 0), [eligible, payrollByEmp, drafts]);
+  const unsaved = useMemo(() => eligible.filter((e) => !payrollByEmp[e.id] && (guestIds.has(e.id) ? guestHasData(drafts[e.id]) : Number(drafts[e.id]?.baseSalary) > 0)), [eligible, payrollByEmp, drafts, guestIds]);
   const pendingIds = useMemo(() => new Set([...touched, ...unsaved.map((e) => e.id)]), [touched, unsaved]);
 
   // ---- งานเสริมประจำที่ยังไม่อยู่ในเงินเดือน ----
@@ -1003,14 +1024,16 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
   const groups = useMemo(() => {
     const map = new Map();
     eligible.forEach((e) => {
-      const dept = employeeDepartment(e, positions, businessId);
-      if (!map.has(dept)) map.set(dept, { id: dept, name: dept, rows: [] });
+      const dept = guestIds.has(e.id) ? GUEST_GROUP : employeeDepartment(e, positions, businessId);
+      if (!map.has(dept)) map.set(dept, { id: dept, name: dept === GUEST_GROUP ? GUEST_GROUP_NAME : dept, rows: [] });
       map.get(dept).rows.push(e);
     });
     const deptPos = deptOrder || {};
     const out = [...map.values()];
     // แผนกที่ยังไม่เคยจัดลำดับไปต่อท้าย · "ไม่ระบุแผนก" อยู่ล่างสุดเสมอ
     out.sort((a, b) => {
+      if (a.id === GUEST_GROUP) return 1; // ต่างธุรกิจ ล่างสุดเสมอ
+      if (b.id === GUEST_GROUP) return -1;
       if (a.id === NO_DEPT) return 1;
       if (b.id === NO_DEPT) return -1;
       const ap = deptPos[a.id] == null ? Infinity : deptPos[a.id];
@@ -1018,7 +1041,7 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
       return ap === bp ? a.name.localeCompare(b.name, 'th') : ap - bp;
     });
     return out;
-  }, [eligible, positions, businessId, deptOrder]);
+  }, [eligible, positions, businessId, deptOrder, guestIds]);
 
   // แถวแบนราบ: หัวข้อโซน + คน — เพื่อให้เลข rowIdx (ใช้กับ Enter/ลูกศร) ไล่ต่อเนื่องข้ามโซน
   const flatRows = useMemo(() => {
@@ -1032,7 +1055,7 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
     groups.forEach((g) => g.rows.forEach((e) => { m[e.id] = g.id; }));
     return (id) => m[id];
   }, [groups]);
-  const deptIds = useMemo(() => groups.filter((g) => g.id !== NO_DEPT).map((g) => g.id), [groups]);
+  const deptIds = useMemo(() => groups.filter((g) => g.id !== NO_DEPT && g.id !== GUEST_GROUP).map((g) => g.id), [groups]);
   const empIds = useMemo(() => eligible.map((e) => e.id), [eligible]);
   const empDrag = useDragReorder(empIds, (next) => ops.displayOrder.reorder('employee', next), empGroupOf);
   // ลำดับแผนกเป็น global (ชื่อแผนกใช้ร่วมกันข้ามธุรกิจ) → ส่งลำดับของแผนกที่เห็นอยู่ให้ merge เข้าลำดับรวม
@@ -1041,14 +1064,15 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
 
   const groupGrip = (g, mobile) => (
     <div className={`flex items-center gap-2 ${mobile ? 'px-1 pt-3 pb-1' : ''}`}>
-      {canDragDept && g.id !== NO_DEPT && (
+      {canDragDept && g.id !== NO_DEPT && g.id !== GUEST_GROUP && (
         <span {...deptDrag.bindHandle(g.id, true)} title="ลากเพื่อสลับลำดับแผนก" className="text-stone-400 hover:text-stone-600 -ml-1">
           <GripVertical className="w-4 h-4" />
         </span>
       )}
       <Layers className="w-3.5 h-3.5 text-stone-400" />
-      <span className="text-xs font-semibold text-stone-600 tracking-wide">{g.name}</span>
+      <span className={`text-xs font-semibold tracking-wide ${g.id === GUEST_GROUP ? 'text-orange-700' : 'text-stone-600'}`}>{g.name}</span>
       <span className="text-xs text-stone-400">({g.rows.length})</span>
+      {g.id === GUEST_GROUP && <span className="text-[11px] text-stone-400">สังกัดธุรกิจอื่น · งานเสริมที่นี่ − ค่าห้อง (ติดลบ = ต้องเก็บเงินจากเขา)</span>}
     </div>
   );
 
@@ -1074,7 +1098,8 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
       for (const empId of touched) {
         const emp = bizEmployees.find((e) => e.id === empId);
         const draft = drafts[empId];
-        if (!emp || !draft || !Number(draft.baseSalary)) continue;
+        if (!emp || !draft) continue;
+        if (guestIds.has(empId) ? (!payrollByEmp[empId] && !guestHasData(draft)) : !Number(draft.baseSalary)) continue;
         const salaryRate = Number(draft.salaryRate) || Number(draft.baseSalary) || 0;
         const ssoC = ssoCalc?.(empId, draft) || null; // ส่วนบริษัท + ฐาน ตามสูตร
         const payload = {
@@ -1250,7 +1275,7 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
         <div className="space-y-3">
           {flatRows.map((fr) => {
             if (fr.type === 'group') return (
-              <div key={`g-${fr.g.id}`} data-drag-id={fr.g.id !== NO_DEPT ? fr.g.id : undefined} className={`rounded-lg ${dragClass(fr.g.id, deptDrag.dragId, deptDrag.overId)}`}>
+              <div key={`g-${fr.g.id}`} data-drag-id={fr.g.id !== NO_DEPT && fr.g.id !== GUEST_GROUP ? fr.g.id : undefined} className={`rounded-lg ${dragClass(fr.g.id, deptDrag.dragId, deptDrag.overId)}`}>
                 {groupGrip(fr.g, true)}
               </div>
             );
@@ -1278,6 +1303,7 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
                   <Avatar photo={emp.photo} name={dispName(emp)} size={36} />
                   <div className="flex-1 min-w-0">
                     <div className="font-medium text-stone-800 truncate"><span className="font-mono text-xs text-stone-400 mr-1">#{emp.employeeNumber}</span>{dispName(emp)}</div>
+                    {guestIds.has(emp.id) && <div className="text-[11px] text-orange-700">ต่างธุรกิจ · {homeOf(emp)}</div>}
                     <div className="text-xs text-stone-500">ฐาน {fmtMoney(d.baseSalary)} ฿ • {fmtMoney(calc.daily)}/วัน</div>
                   </div>
                   {locked && <span className="text-[10px] text-emerald-700 font-medium">ปิดงวดแล้ว</span>}
@@ -1309,7 +1335,7 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
                 </button>
                 <div className="flex justify-between items-center mt-3 pt-3 border-t border-stone-100">
                   <button onClick={() => onOpenDetail(emp)} className="text-xs text-stone-500 underline">ดูละเอียด/ปิดงวด</button>
-                  <div className="text-right"><span className="text-xs text-stone-400 mr-2">สุทธิ</span><span className="font-bold text-emerald-700">{fmtMoney(calc.net)} ฿</span></div>
+                  <div className="text-right"><span className="text-xs text-stone-400 mr-2">สุทธิ</span><span className={`font-bold ${calc.net < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{fmtMoney(calc.net)} ฿</span></div>
                 </div>
               </div>
             );
@@ -1336,7 +1362,7 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
             <tbody className="divide-y divide-stone-100">
               {flatRows.map((fr) => {
                 if (fr.type === 'group') return (
-                  <tr key={`g-${fr.g.id}`} data-drag-id={fr.g.id !== NO_DEPT ? fr.g.id : undefined} className={`bg-stone-100/70 ${rowDragClass(fr.g.id, deptDrag.dragId)}`}>
+                  <tr key={`g-${fr.g.id}`} data-drag-id={fr.g.id !== NO_DEPT && fr.g.id !== GUEST_GROUP ? fr.g.id : undefined} className={`bg-stone-100/70 ${rowDragClass(fr.g.id, deptDrag.dragId)}`}>
                     <td colSpan={10} className={`px-3 py-1.5 ${cellDropClass(fr.g.id, deptDrag.dragId, deptDrag.overId)}`}>{groupGrip(fr.g, false)}</td>
                   </tr>
                 );
@@ -1357,6 +1383,7 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
                         )}
                         <button onClick={() => onOpenDetail(emp)} className="text-left min-w-0">
                           <div className="font-medium text-stone-800 truncate max-w-[150px] hover:text-emerald-700"><span className="font-mono text-xs text-stone-400 mr-1">#{emp.employeeNumber}</span>{dispName(emp)}</div>
+                          {guestIds.has(emp.id) && <div className="text-[10px] text-orange-700 truncate max-w-[150px]">ต่างธุรกิจ · {homeOf(emp)}</div>}
                           {locked && <span className="text-[10px] text-emerald-700">ปิดงวดแล้ว</span>}
                         </button>
                       </div>
@@ -1382,7 +1409,7 @@ function PayrollQuickEntry({ bizEmployees, positions, deptOrder, canReorder, onD
                           : <div className="text-[11px] space-y-1">{itemLines(emp.id)}</div>}
                       </button>
                     </td>
-                    <td className={`px-3 py-2 text-right font-semibold text-emerald-700 whitespace-nowrap sticky right-0 z-10 ${dirty ? 'bg-amber-50' : locked ? 'bg-emerald-50/60' : 'bg-white'}`}>{fmtMoney(calc.net)}</td>
+                    <td className={`px-3 py-2 text-right font-semibold ${calc.net < 0 ? 'text-red-600' : 'text-emerald-700'} whitespace-nowrap sticky right-0 z-10 ${dirty ? 'bg-amber-50' : locked ? 'bg-emerald-50/60' : 'bg-white'}`}>{fmtMoney(calc.net)}</td>
                   </tr>
                 );
               })}

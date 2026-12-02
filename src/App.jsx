@@ -84,6 +84,8 @@ export default function App() {
   // ตัวแปร employees/zones ที่โค้ดข้างล่างใช้ทั้งหมดจึงเรียงตามที่จัดไว้ ทุกหน้าเหมือนกัน
   const employees = useMemo(() => sortByOrder(employeesRaw, orderMap.employee), [employeesRaw, orderMap.employee]);
   const zones = useMemo(() => sortByOrder(zonesRaw, orderMap.zone), [zonesRaw, orderMap.zone]);
+  // ธุรกิจเจ้าของหอพักพนักงาน — ค่าห้องหักที่เงินเดือนธุรกิจนี้ที่เดียว (app_settings.staff_dorm_business_id)
+  const [dormBusinessId, setDormBusinessId] = useState(null);
   const [expiryWarnMonths, setExpiryWarnMonths] = useState(2); // เตือนก่อนเอกสารหมดอายุกี่เดือน (ตั้งค่าทั้งระบบ)
   const [birthdayNotify, setBirthdayNotify] = useState(true);  // เปิด/ปิด แจ้งเตือนวันเกิด
   const [birthdayWarnDays, setBirthdayWarnDays] = useState(7); // เตือนวันเกิดล่วงหน้ากี่วัน
@@ -181,7 +183,7 @@ export default function App() {
           : Promise.resolve({ data: [profile] }),
         supabase.from('notifications').select('*').order('created_at', { ascending: false }),
         supabase.from('notification_reads').select('*'),
-        supabase.from('app_settings').select('expiry_warn_months, birthday_notify_enabled, birthday_warn_days').eq('id', 1).maybeSingle(),
+        supabase.from('app_settings').select('expiry_warn_months, birthday_notify_enabled, birthday_warn_days, staff_dorm_business_id').eq('id', 1).maybeSingle(),
         supabase.from('display_order').select('*'),
         supabase.from('public_holidays').select('*'),
         supabase.from('data_forms').select('*').order('sort_order'),
@@ -190,6 +192,7 @@ export default function App() {
       if (settingsRow?.data?.expiry_warn_months != null) setExpiryWarnMonths(settingsRow.data.expiry_warn_months);
       if (settingsRow?.data?.birthday_notify_enabled != null) setBirthdayNotify(settingsRow.data.birthday_notify_enabled);
       if (settingsRow?.data?.birthday_warn_days != null) setBirthdayWarnDays(settingsRow.data.birthday_warn_days);
+      setDormBusinessId(settingsRow?.data?.staff_dorm_business_id || null);
       setBusinesses(fromDB(b.data || []));
       setZones(fromDB(z.data || []));
       const posRows = fromDB(p.data || []);
@@ -1168,6 +1171,7 @@ export default function App() {
         )}
         {view === 'payroll' && profile.canManagePayroll && (
           <PayrollPage
+            dormBusinessId={dormBusinessId}
             businesses={businesses}
             positions={positions}
             employees={employees}
