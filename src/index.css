@@ -4,14 +4,14 @@
 
 html, body, #root {
   height: 100%;
-  font-family: 'Prompt', 'IBM Plex Sans Thai', system-ui, sans-serif;
+  font-family: 'Bai Jamjuree', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 /* ============ หัวข้อ (HEADINGS) ============ */
-/* ใช้ฟอนต์ Kanit — หนา ชัด เด่น สำหรับหัวข้อทั้งแอป */
+/* หัวข้อใช้ฟอนต์เดียวกับเนื้อหา (Bai Jamjuree) แต่หนากว่า — เดิมใช้ Kanit (เปลี่ยน 2 ธ.ค. 69) */
 h1, h2, h3, h4 {
-  font-family: 'Kanit', 'Prompt', 'IBM Plex Sans Thai', system-ui, sans-serif;
+  font-family: 'Bai Jamjuree', system-ui, sans-serif;
   letter-spacing: -0.01em;
   font-weight: 600;
 }

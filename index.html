@@ -12,14 +12,14 @@
     <meta name="apple-mobile-web-app-title" content="พนักงาน" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- ฟอนต์: โหลดแบบไม่บล็อก (เดิมแอปต้องรอไฟล์ฟอนต์จาก Google ก่อนเริ่มทำงาน) · ระหว่างรอใช้ฟอนต์ระบบ แล้วสลับเป็น Prompt/Kanit
-         ตัด IBM Plex Sans Thai ออก — เป็นแค่ fallback ลำดับ 2 ไม่เคยถูกใช้จริงเพราะ Prompt มีภาษาไทยครบ -->
+    <!-- ฟอนต์: โหลดแบบไม่บล็อก (เดิมแอปต้องรอไฟล์ฟอนต์จาก Google ก่อนเริ่มทำงาน) · ระหว่างรอใช้ฟอนต์ระบบ แล้วสลับเป็น Bai Jamjuree (เปลี่ยนจาก Prompt/Kanit 2 ธ.ค. 69 — user เลือกเอง)
+         ฟอนต์บัตรพนักงาน (EmployeesPage) และเอกสารพิมพ์ (lib/print.js) โหลดของตัวเองแยก -->
     <link
       rel="preload" as="style"
-      href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@300;400;500;600;700&display=swap"
       onload="this.onload=null;this.rel='stylesheet'"
     />
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" /></noscript>
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@300;400;500;600;700&display=swap" /></noscript>
     <!-- QR บนบัตรพนักงาน — defer: ไม่บล็อกการแสดงผล (ยังรันก่อนโค้ดแอปเหมือนเดิม) -->
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   </head>

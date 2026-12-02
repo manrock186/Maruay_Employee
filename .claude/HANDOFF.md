@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-02 (4) — ฟอนต์แอป: Prompt/Kanit → Bai Jamjuree · branch `ui/font-bai-jamjuree`
+
+- user เลือกจาก mockup เทียบ 8 ฟอนต์ (Prompt, Sarabun, Noto Sans Thai, IBM Plex Sans Thai, Anuphan, Noto/IBM Looped, Bai Jamjuree)
+- `index.html` โหลด Bai Jamjuree 300–700 (preload ไม่บล็อกเหมือนเดิม) · `index.css` body + h1–h4 · `tailwind.config.js` fontFamily.sans
+- ไม่ได้แตะ: เอกสารพิมพ์ `lib/print.js` (Sarabun/Kanit) และบัตรพนักงานใน EmployeesPage (Prompt/Kanit) — โหลดฟอนต์ของตัวเอง
+
+---
+
 ## 2026-12-02 (3) — เงินเดือน กรอกเร็ว (เดสก์ท็อป): ปรับตารางให้อ่านง่าย · branch `ui/payroll-quick-table`
 
 - user: ตารางขาวโล่ง ตัวเล็ก อ่านยาก คอลัมน์ห่าง
