@@ -362,6 +362,18 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
         if (Math.abs(want - p.commission) < 0.005) return;
         (p.status === 'finalized' ? locked : toUpdate).push({ emp: e, want });
       });
+      // % ตั้งต้นในประวัติพนักงาน → ให้ตรงกับงวดที่บันทึก (เฉพาะงวดล่าสุด · แก้งวดเก่าย้อนหลังไม่ไปทับค่าตั้งต้นปัจจุบัน)
+      // เดิมเดือนใหม่ดึง % จากประวัติพนักงานเท่านั้น → คนที่ใส่ % เองในหน้าคอม (ไม่มีค่าตั้งต้น) เดือนถัดไปกลับเป็นว่าง/0
+      let pctSynced = 0;
+      const latest = await ops.commission.latestSavedPeriod(activeBusinessId);
+      if (!latest || latest.year * 12 + latest.month <= year * 12 + month) {
+        const pctChanges = entryList
+          .map((x) => ({ x, emp: bizEmployees.find((e) => e.id === x.employeeId) }))
+          .filter(({ x, emp }) => emp && isActive(emp) && entries[emp.id] && entries[emp.id].pct !== '' && entries[emp.id].pct != null
+            && Number(x.pct) !== (Number(emp.commissionPct) || 0))
+          .map(({ x }) => ({ employeeId: x.employeeId, pct: x.pct }));
+        if (pctChanges.length) pctSynced = (await ops.commission.syncDefaultPct(pctChanges)).updated;
+      }
       let updated = 0, failed = [];
       if (toUpdate.length) {
         const res = await ops.commission.syncToPayroll(activeBusinessId, year, month, toUpdate.map((x) => ({ employeeId: x.emp.id, commission: x.want })));
@@ -370,6 +382,7 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
       }
       const lines = ['บันทึกคอมมิชชั่นแล้ว'];
       if (updated) lines.push(`อัปเดตช่องคอมในหน้าเงินเดือนงวดนี้ให้ ${updated} คนที่ทำเงินเดือนไปแล้ว`);
+      if (pctSynced) lines.push(`อัปเดต % ตั้งต้นในประวัติพนักงาน ${pctSynced} คน — เดือนถัดไปจะเริ่มจาก % นี้`);
       if (failed.length) lines.push(`อัปเดตเงินเดือนไม่สำเร็จ ${failed.length} คน: ${failed.map((id) => dispName(bizEmployees.find((e) => e.id === id) || {})).join(', ')} — ลองรีเฟรชแล้วบันทึกใหม่`);
       if (locked.length) lines.push(`${locked.length} คนปิดงวดแล้ว ไม่ได้แก้ให้: ${locked.map((x) => dispName(x.emp)).join(', ')} — เปิด "แก้ไขงวดนี้" ที่หน้าเงินเดือนถ้าต้องการ`);
       lines.push('คนที่ยังไม่ได้ทำเงินเดือน ยอดจะเข้าเองตอนทำ');

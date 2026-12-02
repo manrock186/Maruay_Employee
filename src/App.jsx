@@ -862,6 +862,26 @@ export default function App() {
         if (error) { console.error(error); return []; }
         return fromDB(data || []);
       },
+      // งวดล่าสุดที่ "บันทึกคอมแล้ว" ของธุรกิจ (มี entries) → { year, month } หรือ null · พูลที่มีแค่ POS ไม่นับ
+      latestSavedPeriod: async (businessId) => {
+        const { data, error } = await supabase.from('commission_pools').select('period_year, period_month, entries')
+          .eq('business_id', businessId).order('period_year', { ascending: false }).order('period_month', { ascending: false }).limit(6);
+        if (error) { console.error(error); return null; }
+        const r = (data || []).find((x) => Array.isArray(x.entries) && x.entries.length);
+        return r ? { year: r.period_year, month: r.period_month } : null;
+      },
+      // อัปเดต % ตั้งต้น (employees.commission_pct) ให้ตรงกับที่บันทึกในงวดล่าสุด — เดือนใหม่จะได้เริ่มจาก % นี้
+      // เงียบ (ไม่ alert ทีละคน) คืน { updated, failed: [employeeId] }
+      syncDefaultPct: async (list) => {
+        let updated = 0; const failed = [];
+        for (const x of list || []) {
+          const { data, error } = await supabase.from('employees').update({ commission_pct: x.pct }).eq('id', x.employeeId).select();
+          if (error || !data || !data.length) { if (error) console.error(error); failed.push(x.employeeId); continue; }
+          syncLocal('employees', 'update', fromDB(data[0]));
+          updated += 1;
+        }
+        return { updated, failed };
+      },
       // อัปเดตช่องคอมในแถวเงินเดือนที่มีอยู่แล้วของงวด (เฉพาะที่ยังไม่ปิดงวด) — คอมจะได้ไม่เข้าเฉพาะคนที่ยังไม่ทำเงินเดือน
       // คืน { updated, failed: [employeeId] } — แถวที่อัปเดตไม่ได้ (error หรือ RLS บล็อก = 0 แถว) ต้องบอกผู้ใช้ ไม่กลืนเงียบ
       syncToPayroll: async (businessId, year, month, list) => {
