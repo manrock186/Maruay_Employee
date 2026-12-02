@@ -1069,9 +1069,9 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
           <GripVertical className="w-4 h-4" />
         </span>
       )}
-      <Layers className="w-3.5 h-3.5 text-stone-400" />
-      <span className={`text-xs font-semibold tracking-wide ${g.id === GUEST_GROUP ? 'text-orange-700' : 'text-stone-600'}`}>{g.name}</span>
-      <span className="text-xs text-stone-400">({g.rows.length})</span>
+      <Layers className={`w-4 h-4 ${g.id === GUEST_GROUP ? 'text-orange-600' : 'text-emerald-700'}`} />
+      <span className={`text-sm font-bold ${g.id === GUEST_GROUP ? 'text-orange-800' : 'text-emerald-900'}`}>{g.name}</span>
+      <span className="text-sm text-stone-500">({g.rows.length} คน)</span>
       {g.id === GUEST_GROUP && <span className="text-[11px] text-stone-400">สังกัดธุรกิจอื่น · งานเสริมที่นี่ − ค่าห้อง (ติดลบ = ต้องเก็บเงินจากเขา)</span>}
     </div>
   );
@@ -1133,7 +1133,13 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
     } finally { setSaving(false); }
   };
 
-  // input cell ในตาราง
+  // input ในตาราง — ตัวใหญ่ อ่านง่าย ขอบชัด (ผู้ใช้บอกว่าตารางเดิมขาวโล่ง ตัวเล็ก อ่านยาก)
+  const qInputCls = 'px-2 py-1 text-[15px] tabular-nums text-right text-stone-900 bg-white border border-stone-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 disabled:bg-stone-100 disabled:text-stone-400 disabled:shadow-none';
+  // สุทธิของแถว (ใช้รวมยอดรายแผนกที่หัวกลุ่ม)
+  const netOf = (empId) => {
+    const d = drafts[empId]; if (!d) return 0;
+    return computePayroll({ ...d, holidayDaysTaken: takenOrQuota(d.holidayDaysTaken, d.holidayQuota) }, d.items).net;
+  };
   const Cell = ({ empId, field, col, rowIdx, locked, w = 'w-20', min }) => (
     <input
       type="number" step="0.01" inputMode="decimal" min={min}
@@ -1143,7 +1149,7 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
       onChange={(e) => upd(empId, field, e.target.value)}
       onKeyDown={(e) => onKeyNav(e, col, rowIdx)}
       onFocus={(e) => e.target.select()}
-      className={`${w} px-2 py-1.5 text-sm text-right border border-stone-200 rounded focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 disabled:bg-stone-100 disabled:text-stone-400`}
+      className={`${w} ${qInputCls}`}
     />
   );
 
@@ -1189,9 +1195,9 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
     const er = saved && (d.status === 'finalized' || !ssoLive) ? saved.socialSecurityEmployer : c?.employer;
     return (
       <div className="leading-tight text-right" title={tip}>
-        <div className={off ? 'text-amber-700 font-medium' : amt ? 'text-stone-600' : 'text-stone-300'}>{amt ? `−${fmtMoney(amt)}` : '—'}</div>
-        {Number(er) > 0 && <div className="text-[10px] text-stone-400">บริษัท {fmtMoney(er)}</div>}
-        {off && <div className="text-[10px] text-amber-600">สูตร {fmtMoney(c?.employee ?? 0)}</div>}
+        <div className={off ? 'text-amber-700 font-semibold' : amt ? 'text-red-600' : 'text-stone-300'}>{amt ? `−${fmtMoney(amt)}` : '—'}</div>
+        {Number(er) > 0 && <div className="text-[11px] text-stone-500">บริษัท {fmtMoney(er)}</div>}
+        {off && <div className="text-[11px] text-amber-700">สูตร {fmtMoney(c?.employee ?? 0)}</div>}
       </div>
     );
   };
@@ -1342,39 +1348,50 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
           })}
         </div>
       ) : (
-        /* ===== Desktop: ตาราง grid ===== */
-        <div className="bg-white rounded-xl border border-stone-200 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-stone-50 border-b border-stone-200 text-xs text-stone-500">
-              <tr>
-                <th className="text-left px-3 py-2.5 sticky left-0 bg-stone-50 z-10 min-w-[160px]">ชื่อ</th>
-                <th className="text-right px-2 py-2.5">ฐาน</th>
-                <th className="text-center px-2 py-2.5" title="วันหยุดที่ใช้จริงในงวด — ตั้งต้นเท่าโควต้า · มากกว่าโควต้า = หยุดเกิน ถูกหักรายวัน · น้อยกว่าโควต้า = ทำงานในวันหยุด ได้เพิ่มรายวัน">หยุด</th>
-                <th className="text-center px-2 py-2.5">เบิก</th>
-                <th className="text-right px-2 py-2.5">ค่าห้อง</th>
-                <th className="text-right px-2 py-2.5" title="ส่วนที่หักจากพนักงาน · บรรทัดล่าง = ส่วนที่บริษัทสมทบ · แก้ได้ที่หน้าแก้รายคน">ประกันสังคม</th>
-                <th className="text-center px-2 py-2.5">รับจากวีเอสจง</th>
-                <th className="text-right px-2 py-2.5">คอม</th>
-                <th className="text-left px-2 py-2.5 min-w-[120px]">รายการ</th>
-                <th className="text-right px-3 py-2.5 sticky right-0 bg-stone-50 z-10">สุทธิ</th>
+        /* ===== Desktop: ตาราง grid =====
+           ปรับ 2 ธ.ค. 69 ให้อ่านง่าย: หัวตารางสีเข้มติดบน · ตัวเลขใหญ่ขึ้น (15px, tabular) สีเข้มขึ้น · แถวสลับสี
+           · คอลัมน์ "รายการ" กินที่ว่างที่เหลือ (ตัวเลขไม่กระจายห่างกัน) · หยุด: ช่องกรอก + โควต้า/ผลอยู่ข้างๆ (แถวเตี้ยลง)
+           · หัวแผนกมีแถบสี + ยอดสุทธิรวมของแผนก */
+        <div className="bg-white rounded-xl border border-stone-300 shadow-sm overflow-auto max-h-[calc(100vh-240px)]">
+          <table className="min-w-full text-[15px] tabular-nums">
+            <thead className="text-[13px] font-semibold text-white">
+              <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:z-20 [&>th]:bg-emerald-900 [&>th]:py-2.5 [&>th]:whitespace-nowrap">
+                <th className="text-left px-3 !left-0 !z-30 min-w-[170px]">ชื่อ</th>
+                <th className="text-right px-3">ฐาน</th>
+                <th className="text-left px-3" title="วันหยุดที่ใช้จริงในงวด — ตั้งต้นเท่าโควต้า · มากกว่าโควต้า = หยุดเกิน ถูกหักรายวัน · น้อยกว่าโควต้า = ทำงานในวันหยุด ได้เพิ่มรายวัน">หยุด / โควต้า</th>
+                <th className="text-center px-2">เบิก</th>
+                <th className="text-right px-3">ค่าห้อง</th>
+                <th className="text-right px-3" title="ส่วนที่หักจากพนักงาน · บรรทัดล่าง = ส่วนที่บริษัทสมทบ · แก้ได้ที่หน้าแก้รายคน">ประกันสังคม</th>
+                <th className="text-center px-2" title="รับจากวีเอสจง (ผ่านบริษัท)">รับจากวีเอสจง</th>
+                <th className="text-right px-3">คอม</th>
+                <th className="text-left px-3 w-full min-w-[180px]">รายการ</th>
+                <th className="text-right px-4 !right-0 !z-30">สุทธิ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100">
+            <tbody>
               {flatRows.map((fr) => {
-                if (fr.type === 'group') return (
-                  <tr key={`g-${fr.g.id}`} data-drag-id={fr.g.id !== NO_DEPT && fr.g.id !== GUEST_GROUP ? fr.g.id : undefined} className={`bg-stone-100/70 ${rowDragClass(fr.g.id, deptDrag.dragId)}`}>
-                    <td colSpan={10} className={`px-3 py-1.5 ${cellDropClass(fr.g.id, deptDrag.dragId, deptDrag.overId)}`}>{groupGrip(fr.g, false)}</td>
-                  </tr>
-                );
+                if (fr.type === 'group') {
+                  const guest = fr.g.id === GUEST_GROUP;
+                  const groupNet = fr.g.rows.reduce((sum, e) => sum + netOf(e.id), 0);
+                  return (
+                    <tr key={`g-${fr.g.id}`} data-drag-id={fr.g.id !== NO_DEPT && !guest ? fr.g.id : undefined} className={`${guest ? 'bg-orange-50' : 'bg-emerald-50'} border-y ${guest ? 'border-orange-200' : 'border-emerald-200'} ${rowDragClass(fr.g.id, deptDrag.dragId)}`}>
+                      <td colSpan={9} className={`px-3 py-2 ${cellDropClass(fr.g.id, deptDrag.dragId, deptDrag.overId)}`}>{groupGrip(fr.g, false)}</td>
+                      <td className={`px-4 py-2 text-right text-sm font-bold whitespace-nowrap sticky right-0 ${guest ? 'bg-orange-50' : 'bg-emerald-50'} ${groupNet < 0 ? 'text-red-600' : 'text-stone-700'}`} title="สุทธิรวมของแผนก">{fmtMoney(groupNet)}</td>
+                    </tr>
+                  );
+                }
                 const { emp, rowIdx } = fr;
                 const d = drafts[emp.id]; if (!d) return null;
                 const locked = d.status === 'finalized';
                 const calc = computePayroll({ ...d, holidayDaysTaken: takenOrQuota(d.holidayDaysTaken, d.holidayQuota) }, d.items);
                 const dirty = touched.has(emp.id);
                 const ic = itemCount(emp.id);
+                // พื้นแถว (ต้องทึบ เพราะคอลัมน์ชื่อ/สุทธิ ตรึงซ้าย-ขวาแล้วทับเนื้อหาตอนเลื่อน)
+                const rowBg = dirty ? 'bg-amber-50' : locked ? 'bg-emerald-50' : (rowIdx % 2 ? 'bg-stone-50' : 'bg-white');
+                const num = (v) => (Number(v) ? fmtMoney(v) : <span className="text-stone-300">—</span>);
                 return (
-                  <tr key={emp.id} data-drag-id={emp.id} className={`${dirty ? 'bg-amber-50/40' : locked ? 'bg-emerald-50/30' : 'hover:bg-stone-50'} ${rowDragClass(emp.id, empDrag.dragId)}`}>
-                    <td className={`px-3 py-2 sticky left-0 z-10 ${dirty ? 'bg-amber-50' : locked ? 'bg-emerald-50/60' : 'bg-white'} ${cellDropClass(emp.id, empDrag.dragId, empDrag.overId)}`}>
+                  <tr key={emp.id} data-drag-id={emp.id} className={`${rowBg} border-b border-stone-200 hover:bg-emerald-50/50 ${rowDragClass(emp.id, empDrag.dragId)}`}>
+                    <td className={`px-3 py-1.5 sticky left-0 z-10 ${rowBg} ${cellDropClass(emp.id, empDrag.dragId, empDrag.overId)}`}>
                       <div className="flex items-center gap-1.5">
                         {canReorder && (
                           <span {...empDrag.bindHandle(emp.id, true)} title="ลากเพื่อสลับลำดับ (ในแผนกเดียวกัน)" className="text-stone-300 hover:text-stone-500 shrink-0">
@@ -1382,34 +1399,35 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
                           </span>
                         )}
                         <button onClick={() => onOpenDetail(emp)} className="text-left min-w-0">
-                          <div className="font-medium text-stone-800 truncate max-w-[150px] hover:text-emerald-700"><span className="font-mono text-xs text-stone-400 mr-1">#{emp.employeeNumber}</span>{dispName(emp)}</div>
-                          {guestIds.has(emp.id) && <div className="text-[10px] text-orange-700 truncate max-w-[150px]">ต่างธุรกิจ · {homeOf(emp)}</div>}
-                          {locked && <span className="text-[10px] text-emerald-700">ปิดงวดแล้ว</span>}
+                          <div className="font-semibold text-stone-900 truncate max-w-[170px] hover:text-emerald-700"><span className="font-mono text-xs font-normal text-stone-400 mr-1">#{emp.employeeNumber}</span>{dispName(emp)}</div>
+                          {guestIds.has(emp.id) && <div className="text-[11px] text-orange-700 truncate max-w-[170px]">ต่างธุรกิจ · {homeOf(emp)}</div>}
+                          {locked && <span className="text-[11px] text-emerald-700 font-medium">ปิดงวดแล้ว</span>}
                         </button>
                       </div>
                     </td>
-                    <td className="px-2 py-2 text-right text-stone-500 whitespace-nowrap">{fmtMoney(d.baseSalary)}</td>
-                    <td className="px-2 py-2 text-center">
-                      {Cell({ empId: emp.id, field: 'holidayDaysTaken', col: 'holidayDaysTaken', rowIdx, locked, w: 'w-16', min: 0 })}
-                      {/* บรรทัดสอง: โควต้า + ผลหยุดเกิน/ขาด — แถวสูง 66px อยู่แล้ว (คอลัมน์รายการ) ไม่ทำให้ตารางกว้างขึ้น */}
-                      <div className="text-[10px] leading-tight mt-0.5 whitespace-nowrap" title={holidayBalanceText(calc.holiday)}>
-                        <div className="text-stone-400">โควต้า {d.holidayQuota}</div>
-                        <div className={`font-medium ${holidayTone(calc.holiday)}`}>{holidayBalanceText(calc.holiday, true)}</div>
+                    <td className="px-3 py-1.5 text-right text-stone-800 whitespace-nowrap">{fmtMoney(d.baseSalary)}</td>
+                    <td className="px-3 py-1.5">
+                      <div className="flex items-center gap-2 whitespace-nowrap" title={holidayBalanceText(calc.holiday)}>
+                        {Cell({ empId: emp.id, field: 'holidayDaysTaken', col: 'holidayDaysTaken', rowIdx, locked, w: 'w-14', min: 0 })}
+                        <div className="text-xs leading-tight">
+                          <div className="text-stone-500">/ {d.holidayQuota}</div>
+                          <div className={`font-semibold ${holidayTone(calc.holiday)}`}>{holidayBalanceText(calc.holiday, true)}</div>
+                        </div>
                       </div>
                     </td>
-                    <td className="px-2 py-2 text-center"><input type="number" step="0.01" inputMode="decimal" data-cell={`advance-${rowIdx}`} disabled={locked} value={quickAdvance(emp.id)} onChange={(e) => setQuickAdvance(emp.id, e.target.value)} onKeyDown={(e) => onKeyNav(e, 'advance', rowIdx)} onFocus={(e) => e.target.select()} className="w-20 px-2 py-1.5 text-sm text-right border border-stone-200 rounded focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 disabled:bg-stone-100 disabled:text-stone-400" /></td>
-                    <td className="px-2 py-2 text-right text-stone-500 whitespace-nowrap" title="แก้ที่หน้าค่าห้อง">{Number(d.roomFee) ? fmtMoney(d.roomFee) : <span className="text-stone-300">—</span>}</td>
-                    <td className="px-2 py-2 text-right whitespace-nowrap">{ssoCellView(emp.id, d)}</td>
-                    <td className="px-2 py-2 text-center">{Cell({ empId: emp.id, field: 'paidViaCompany', col: 'paidViaCompany', rowIdx, locked })}</td>
-                    <td className="px-2 py-2 text-right text-stone-500 whitespace-nowrap" title="แก้ที่หน้าคอมมิชชั่น">{Number(d.commission) ? fmtMoney(d.commission) : <span className="text-stone-300">—</span>}</td>
-                    <td className="px-2 py-2">
-                      <button onClick={() => setItemsEmp(emp)} disabled={locked} title="คลิกเพื่อแก้ไขรายการ" className="w-full text-left rounded px-1.5 py-1 hover:bg-stone-100 disabled:opacity-50 disabled:hover:bg-transparent">
+                    <td className="px-2 py-1.5 text-center"><input type="number" step="0.01" inputMode="decimal" data-cell={`advance-${rowIdx}`} disabled={locked} value={quickAdvance(emp.id)} onChange={(e) => setQuickAdvance(emp.id, e.target.value)} onKeyDown={(e) => onKeyNav(e, 'advance', rowIdx)} onFocus={(e) => e.target.select()} placeholder="—" className={`w-24 ${qInputCls} placeholder:text-stone-300`} /></td>
+                    <td className="px-3 py-1.5 text-right text-stone-800 whitespace-nowrap" title="แก้ที่หน้าค่าห้อง">{Number(d.roomFee) ? <span className="text-red-600">−{fmtMoney(d.roomFee)}</span> : num(0)}</td>
+                    <td className="px-3 py-1.5 text-right whitespace-nowrap">{ssoCellView(emp.id, d)}</td>
+                    <td className="px-2 py-1.5 text-center">{Cell({ empId: emp.id, field: 'paidViaCompany', col: 'paidViaCompany', rowIdx, locked, w: 'w-24' })}</td>
+                    <td className="px-3 py-1.5 text-right text-stone-800 whitespace-nowrap" title="แก้ที่หน้าคอมมิชชั่น">{num(d.commission)}</td>
+                    <td className="px-3 py-1.5">
+                      <button onClick={() => setItemsEmp(emp)} disabled={locked} title="คลิกเพื่อแก้ไขรายการ" className="w-full text-left rounded-md px-2 py-1 hover:bg-white hover:ring-1 hover:ring-stone-300 disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:ring-0">
                         {ic === 0
-                          ? <span className="inline-flex items-center gap-1 text-xs text-stone-400"><Plus className="w-3.5 h-3.5" />เพิ่ม</span>
-                          : <div className="text-[11px] space-y-1">{itemLines(emp.id)}</div>}
+                          ? <span className="inline-flex items-center gap-1 text-sm text-stone-400"><Plus className="w-4 h-4" />เพิ่มรายการ</span>
+                          : <div className="text-[13px] flex flex-wrap gap-x-4 gap-y-1">{itemLines(emp.id)}</div>}
                       </button>
                     </td>
-                    <td className={`px-3 py-2 text-right font-semibold ${calc.net < 0 ? 'text-red-600' : 'text-emerald-700'} whitespace-nowrap sticky right-0 z-10 ${dirty ? 'bg-amber-50' : locked ? 'bg-emerald-50/60' : 'bg-white'}`}>{fmtMoney(calc.net)}</td>
+                    <td className={`px-4 py-1.5 text-right text-base font-bold ${calc.net < 0 ? 'text-red-600' : 'text-emerald-800'} whitespace-nowrap sticky right-0 z-10 border-l border-stone-200 ${dirty ? 'bg-amber-100' : locked ? 'bg-emerald-100' : 'bg-emerald-50'}`}>{fmtMoney(calc.net)}</td>
                   </tr>
                 );
               })}
