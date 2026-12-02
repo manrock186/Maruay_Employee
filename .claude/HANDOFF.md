@@ -6,11 +6,11 @@
 
 ---
 
-## 2026-12-02 (4) — ฟอนต์แอป: Prompt/Kanit → Bai Jamjuree · branch `ui/font-bai-jamjuree`
+## 2026-12-02 (4) — ฟอนต์: ทั้งแอป + สลิป/รายงานพิมพ์ + บัตรพนักงาน → IBM Plex Sans Thai Looped · branch `ui/font-bai-jamjuree`
 
-- user เลือกจาก mockup เทียบ 8 ฟอนต์ (Prompt, Sarabun, Noto Sans Thai, IBM Plex Sans Thai, Anuphan, Noto/IBM Looped, Bai Jamjuree)
-- `index.html` โหลด Bai Jamjuree 300–700 (preload ไม่บล็อกเหมือนเดิม) · `index.css` body + h1–h4 · `tailwind.config.js` fontFamily.sans
-- ไม่ได้แตะ: เอกสารพิมพ์ `lib/print.js` (Sarabun/Kanit) และบัตรพนักงานใน EmployeesPage (Prompt/Kanit) — โหลดฟอนต์ของตัวเอง
+- user เลือกจาก mockup เทียบ 8 ฟอนต์ — ตอนแรกเลือก Bai Jamjuree แล้วเปลี่ยนเป็น IBM Plex Sans Thai Looped "ทั้งหมด"
+- แอป: `index.html` (Google Fonts 300–700, preload ไม่บล็อก) · `index.css` body + h1–h4 · `tailwind.config.js` fontFamily.sans (เดิม Prompt/Kanit)
+- พิมพ์: `lib/print.js` (เดิม Sarabun/Kanit) · บัตรพนักงาน: EmployeesPage (เดิม Prompt/Kanit) — ทั้งสองโหลด Google Fonts เองในหน้าต่างพิมพ์
 
 ---
 

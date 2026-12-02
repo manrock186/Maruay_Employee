@@ -37,7 +37,7 @@ export default {
         amber: accent,
       },
       fontFamily: {
-        sans: ['Bai Jamjuree', 'system-ui', 'sans-serif'],
+        sans: ['IBM Plex Sans Thai Looped', 'system-ui', 'sans-serif'],
       },
     },
   },

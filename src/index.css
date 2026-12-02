@@ -4,14 +4,14 @@
 
 html, body, #root {
   height: 100%;
-  font-family: 'Bai Jamjuree', system-ui, sans-serif;
+  font-family: 'IBM Plex Sans Thai Looped', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 /* ============ หัวข้อ (HEADINGS) ============ */
-/* หัวข้อใช้ฟอนต์เดียวกับเนื้อหา (Bai Jamjuree) แต่หนากว่า — เดิมใช้ Kanit (เปลี่ยน 2 ธ.ค. 69) */
+/* หัวข้อใช้ฟอนต์เดียวกับเนื้อหา (IBM Plex Sans Thai Looped) แต่หนากว่า — เดิมใช้ Kanit (เปลี่ยน 2 ธ.ค. 69) */
 h1, h2, h3, h4 {
-  font-family: 'Bai Jamjuree', system-ui, sans-serif;
+  font-family: 'IBM Plex Sans Thai Looped', system-ui, sans-serif;
   letter-spacing: -0.01em;
   font-weight: 600;
 }

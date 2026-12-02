@@ -45,26 +45,26 @@ function slipHeaderHtml(business) {
   const useCompany = business?.slipUseCompanyHeader && (business.companyName || business.companyAddress || business.taxId);
   let lines;
   if (useCompany) {
-    lines = `<div style="font-family:'Kanit';font-size:19px;font-weight:700;line-height:1.25;">${esc(business.companyName || business.name || '')}</div>`
+    lines = `<div style="font-family:'IBM Plex Sans Thai Looped';font-size:19px;font-weight:700;line-height:1.25;">${esc(business.companyName || business.name || '')}</div>`
       + (business.companyAddress ? `<div style="font-size:12.5px;color:#57534e;white-space:pre-line;margin-top:2px;">${esc(business.companyAddress)}</div>` : '')
       + (business.taxId ? `<div style="font-size:12.5px;color:#57534e;">เลขประจำตัวผู้เสียภาษี: ${esc(business.taxId)}</div>` : '');
   } else {
-    lines = `<div style="font-family:'Kanit';font-size:19px;font-weight:700;">${esc(business?.name || '')}</div>`;
+    lines = `<div style="font-family:'IBM Plex Sans Thai Looped';font-size:19px;font-weight:700;">${esc(business?.name || '')}</div>`;
   }
   return `<div style="display:flex;align-items:center;gap:14px;">${logo}<div>${lines}</div></div>`;
 }
 
-// เปิดหน้าต่างพิมพ์ พร้อมฟอนต์ Sarabun/Kanit + สั่ง print อัตโนมัติ
+// เปิดหน้าต่างพิมพ์ พร้อมฟอนต์ IBM Plex Sans Thai Looped (ฟอนต์เดียวกับแอป) + สั่ง print อัตโนมัติ
 function openPrintHtml(title, inner, pageCss) {
   const w = window.open('', '_blank', 'width=1000,height=1000');
   if (!w) { alert('กรุณาอนุญาต popup เพื่อพิมพ์เอกสาร'); return; }
   w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8" /><title>${esc(title)}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Kanit:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
     <style>
       *{margin:0;padding:0;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-      body{font-family:'Sarabun',sans-serif;color:#1c1917;background:#e7e5e4;padding:16px;}
+      body{font-family:'IBM Plex Sans Thai Looped',sans-serif;color:#1c1917;background:#e7e5e4;padding:16px;}
       .doc{background:#fff;margin:0 auto;box-shadow:0 6px 24px rgba(0,0,0,.18);}
-      h1,h2,h3{font-family:'Kanit',sans-serif;}
+      h1,h2,h3{font-family:'IBM Plex Sans Thai Looped',sans-serif;}
       table{border-collapse:collapse;width:100%;}
       ${pageCss}
       @media print{body{background:#fff;padding:0;}.doc{box-shadow:none;margin:0;}}
@@ -101,7 +101,7 @@ function payslipInner({ employee, payroll, items, business, position, year, mont
     <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #065f46;padding-bottom:12px;">
       ${slipHeaderHtml(business)}
       <div style="text-align:right;">
-        <div style="font-family:'Kanit';font-size:22px;font-weight:700;color:#065f46;">สลิปเงินเดือน</div>
+        <div style="font-family:'IBM Plex Sans Thai Looped';font-size:22px;font-weight:700;color:#065f46;">สลิปเงินเดือน</div>
         <div style="font-size:14px;color:#57534e;">PAY SLIP</div>
         <div style="font-size:13px;margin-top:4px;">งวดเดือน <b>${esc(period)}</b></div>
         <div style="font-size:12px;color:#57534e;">(จ่าย ${esc(payMonthLabel(year, month))})</div>
@@ -114,7 +114,7 @@ function payslipInner({ employee, payroll, items, business, position, year, mont
       <div><span style="color:#78716c;">วันที่จ่าย:</span> ${new Date().toLocaleDateString('th-TH', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
     </div>
     <table style="font-size:13.5px;border:1px solid #e7e5e4;">
-      <thead><tr style="background:#065f46;color:#fff;font-family:'Kanit';">
+      <thead><tr style="background:#065f46;color:#fff;font-family:'IBM Plex Sans Thai Looped';">
         <th style="padding:8px 10px;text-align:left;width:50%;">รายได้</th><th style="padding:8px 10px;text-align:right;">จำนวน (บาท)</th>
         <th style="padding:8px 10px;text-align:left;width:50%;border-left:2px solid #fff;">รายการหัก</th><th style="padding:8px 10px;text-align:right;">จำนวน (บาท)</th>
       </tr></thead>
@@ -135,8 +135,8 @@ function payslipInner({ employee, payroll, items, business, position, year, mont
     </table>
     ${c.rounding ? `<div style="text-align:right;font-size:12px;color:#78716c;margin-top:8px;">ยอดก่อนปัดเศษ ${m(c.netExact)} · ปัดเศษ ${c.rounding > 0 ? '+' : '−'}${m(Math.abs(c.rounding))}</div>` : ''}
     <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;background:#065f46;color:#fff;border-radius:10px;padding:12px 18px;">
-      <div style="font-family:'Kanit';font-size:17px;font-weight:600;">เงินสุทธิที่ได้รับ</div>
-      <div style="font-family:'Kanit';font-size:24px;font-weight:700;">${m(c.net)} บาท</div>
+      <div style="font-family:'IBM Plex Sans Thai Looped';font-size:17px;font-weight:600;">เงินสุทธิที่ได้รับ</div>
+      <div style="font-family:'IBM Plex Sans Thai Looped';font-size:24px;font-weight:700;">${m(c.net)} บาท</div>
     </div>
     <div style="text-align:right;font-size:13px;color:#57534e;margin-top:6px;">(${esc(bahtText(c.net))})</div>
     ${payroll.note ? `<div style="margin-top:12px;font-size:13px;"><span style="color:#78716c;">หมายเหตุ:</span> ${esc(payroll.note)}</div>` : ''}
@@ -222,7 +222,7 @@ function printPayrollRegister({ business, groups, year, month }) {
     }).join('');
 
     const header = `<tr style="background:#ecfdf5;">
-      <td colspan="${COLSPAN}" style="padding:6px;border:1px solid #d6d3d1;font-family:'Kanit';font-weight:600;color:#065f46;">
+      <td colspan="${COLSPAN}" style="padding:6px;border:1px solid #d6d3d1;font-family:'IBM Plex Sans Thai Looped';font-weight:600;color:#065f46;">
         ${esc(g.name)} <span style="font-weight:400;color:#57534e;">(${g.rows.length} คน)</span>
       </td></tr>`;
     // ยอดรวมรายแผนก — ข้ามถ้าทั้งแผนกยังไม่มีใครทำเงินเดือน (จะได้ไม่มีแถวศูนย์เปล่าๆ)
@@ -237,12 +237,12 @@ function printPayrollRegister({ business, groups, year, month }) {
     <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #065f46;padding-bottom:10px;margin-bottom:12px;">
       ${slipHeaderHtml(business)}
       <div style="text-align:right;">
-        <div style="font-family:'Kanit';font-size:20px;font-weight:700;color:#065f46;">รายงานสรุปเงินเดือน</div>
+        <div style="font-family:'IBM Plex Sans Thai Looped';font-size:20px;font-weight:700;color:#065f46;">รายงานสรุปเงินเดือน</div>
         <div style="font-size:13px;margin-top:3px;">งวดเดือน <b>${esc(period)}</b> • พิมพ์ ${new Date().toLocaleDateString('th-TH', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
       </div>
     </div>
     <table style="font-size:11.5px;">
-      <thead><tr style="background:#065f46;color:#fff;font-family:'Kanit';">
+      <thead><tr style="background:#065f46;color:#fff;font-family:'IBM Plex Sans Thai Looped';">
         <th style="padding:7px 6px;border:1px solid #0a7553;">ลำดับ</th>
         <th style="padding:7px 6px;border:1px solid #0a7553;">รหัส</th>
         <th style="padding:7px 6px;border:1px solid #0a7553;">ชื่อ</th>
@@ -250,13 +250,13 @@ function printPayrollRegister({ business, groups, year, month }) {
         ${cols.map((c) => `<th style="padding:7px 6px;border:1px solid #0a7553;text-align:right;">${c}</th>`).join('')}
       </tr></thead>
       <tbody>${body}
-      <tr style="background:#f5f5f4;font-family:'Kanit';">
+      <tr style="background:#f5f5f4;font-family:'IBM Plex Sans Thai Looped';">
         <td colspan="4" style="padding:7px 6px;border:1px solid #d6d3d1;font-weight:700;">รวมทั้งสิ้น (${grand.count} คน)</td>
         ${totalCells(grand, '7px')}
       </tr>
       </tbody>
     </table>
-    <div style="margin-top:14px;font-size:13px;text-align:right;">รวมจ่ายสุทธิทั้งสิ้น: <b style="font-family:'Kanit';font-size:16px;color:#065f46;">${m(grand.net)} บาท</b></div>
+    <div style="margin-top:14px;font-size:13px;text-align:right;">รวมจ่ายสุทธิทั้งสิ้น: <b style="font-family:'IBM Plex Sans Thai Looped';font-size:16px;color:#065f46;">${m(grand.net)} บาท</b></div>
     <div style="font-size:12px;color:#57534e;text-align:right;">(${esc(bahtText(grand.net))})</div>
     <div style="display:flex;justify-content:flex-end;gap:60px;margin-top:36px;font-size:12.5px;">
       <div style="text-align:center;">ลงชื่อ ............................................. ผู้จัดทำ</div>
