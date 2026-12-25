@@ -6,6 +6,7 @@ import { EmptyState, PageHeader } from '../ui/index.jsx';
 // ============ AUDIT LOG (ประวัติการแก้ไข — เจ้าของดูได้) ============
 const AUDIT_TABLE_LABELS = {
   businesses: 'ธุรกิจ', zones: 'โซน', positions: 'ตำแหน่ง', employees: 'พนักงาน',
+  employee_documents: 'เอกสารพนักงาน',
   payrolls: 'เงินเดือน', commission_pools: 'คอมมิชชั่น', room_rent_pools: 'ค่าห้องพนักงาน',
   recurring_task_pools: 'งานเสริมประจำ', advance_pools: 'เบิกเงิน', contractors: 'ช่าง/ผู้รับเหมา',
   contractor_visits: 'ประวัติการมาทำงาน', expense_requests: 'ตั้งเบิก', salary_changes: 'ปรับเงินเดือน',

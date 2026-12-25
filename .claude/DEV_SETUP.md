@@ -36,6 +36,7 @@ npm run build    # ยืนยันแล้วว่า build ผ่าน �
 - **Data forms:** data_forms, data_form_submissions (แบบฟอร์มข้อมูลประจำเดือนที่ผู้จัดการกรอก → ประกอบคิดคอม)
 - **Order:** display_order (ลำดับพนักงาน/โซน/แผนก)
 - **Ops:** contractors, contractor_visits, expense_requests, app_settings
+- **Employee documents:** employee_documents (เอกสารแรงงานต่างชาติ 1 แถว/เอกสาร — ดู lib/employeeDocs.js · trigger เขียนกลับช่อง passport_*/work_permit_* ใน employees ห้ามเขียนช่องเหล่านั้นตรง)
 - **System:** notifications, notification_reads, push_subscriptions, audit_log
 
 Multi-tenant: scope ด้วย `business_id` + `zone_id`. RLS ใช้ SECURITY DEFINER helper fns

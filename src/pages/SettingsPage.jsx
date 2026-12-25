@@ -46,7 +46,7 @@ function SettingsPage({ expiryWarnMonths, birthdayNotify, birthdayWarnDays, publ
             <div className="w-9 h-9 rounded-lg bg-red-100 flex items-center justify-center"><BellRing className="w-5 h-5 text-red-600" /></div>
             <h3 className="font-semibold text-stone-800">แจ้งเตือนเอกสารใกล้หมดอายุ</h3>
           </div>
-          <p className="text-sm text-stone-500 mb-5">เตือนล่วงหน้าก่อนเอกสารหมดอายุ — มีผลกับบัตรแรงงาน, พาสปอร์ต และบัตรประจำตัว ของพนักงานทุกคนทั้งระบบ</p>
+          <p className="text-sm text-stone-500 mb-5">เตือนล่วงหน้าก่อนเอกสารหมดอายุ — มีผลกับเอกสารแรงงานต่างชาติทุกชนิด และบัตรประจำตัว ของพนักงานทุกคนทั้งระบบ</p>
 
           <FormField label="เตือนก่อนหมดอายุ (เดือน)">
             <div className="flex flex-wrap items-center gap-2">

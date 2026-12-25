@@ -9,6 +9,7 @@ import { splitRecurringPay, mergeRecurringPay } from './lib/pools.js';
 import { formDuePeriod } from './lib/dataForms.js';
 import { LoadingScreen, PageLoading } from './ui/index.jsx';
 import { EMPLOYEE_LITE_COLUMNS, fillMissing } from './lib/employeeColumns.js';
+import { docAlerts } from './lib/employeeDocs.js';
 import { AuthScreen } from './components/AuthScreen.jsx';
 import { PendingScreen } from './components/PendingScreen.jsx';
 import { NotificationBell } from './components/NotificationBell.jsx';
@@ -71,6 +72,7 @@ export default function App() {
   const [positions, setPositions] = useState([]);
   const [employeesRaw, setEmployees] = useState([]);
   const [orderMap, setOrderMap] = useState({ employee: {}, zone: {}, department: {} });
+  const [employeeDocs, setEmployeeDocs] = useState(null); // เอกสารแรงงานต่างชาติ (employee_documents) · null = ยังโหลดไม่ได้ → หน้าพนักงานไม่ให้แก้เอกสาร
   const [profiles, setProfiles] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [notiReads, setNotiReads] = useState([]); // [{notificationId, userId}]
@@ -172,7 +174,7 @@ export default function App() {
     let cancelled = false;
     setDataLoading(true);
     (async () => {
-      const [b, z, p, e, up, noti, reads, settingsRow, orderRows, holidayRows, formRows] = await Promise.all([
+      const [b, z, p, e, up, noti, reads, settingsRow, orderRows, holidayRows, formRows, docRows] = await Promise.all([
         supabase.from('businesses').select('*').order('created_at'),
         supabase.from('zones').select('*').order('created_at'),
         supabase.from('positions').select('*').order('created_at'),
@@ -187,8 +189,11 @@ export default function App() {
         supabase.from('display_order').select('*'),
         supabase.from('public_holidays').select('*'),
         supabase.from('data_forms').select('*').order('sort_order'),
+        supabase.from('employee_documents').select('*').order('created_at'),
       ]);
       if (cancelled) return;
+      if (docRows.error) console.error('employee_documents', docRows.error);
+      setEmployeeDocs(docRows.data ? fromDB(docRows.data) : null);
       if (settingsRow?.data?.expiry_warn_months != null) setExpiryWarnMonths(settingsRow.data.expiry_warn_months);
       if (settingsRow?.data?.birthday_notify_enabled != null) setBirthdayNotify(settingsRow.data.birthday_notify_enabled);
       if (settingsRow?.data?.birthday_warn_days != null) setBirthdayWarnDays(settingsRow.data.birthday_warn_days);
@@ -302,7 +307,7 @@ export default function App() {
       lastRefetch = Date.now();
       const seq = ++refetchSeq;
       const epoch = writeEpochRef.current;
-      const [b2, z2, p2, e2, o2, h2, f2] = await Promise.all([
+      const [b2, z2, p2, e2, o2, h2, f2, d2] = await Promise.all([
         supabase.from('businesses').select('*').order('created_at'),
         supabase.from('zones').select('*').order('created_at'),
         supabase.from('positions').select('*').order('created_at'),
@@ -310,6 +315,7 @@ export default function App() {
         supabase.from('display_order').select('*'),
         supabase.from('public_holidays').select('*'),
         supabase.from('data_forms').select('*').order('sort_order'),
+        supabase.from('employee_documents').select('*').order('created_at'),
       ]);
       if (cancelled || seq !== refetchSeq) return;
       // ทิ้งผลลัพธ์ถ้ามีการบันทึกในเครื่องระหว่างรอ (ไม่งั้นข้อมูลเก่าจะทับสิ่งที่เพิ่งกดบันทึก)
@@ -330,6 +336,7 @@ export default function App() {
       if (h2.data) setPublicHolidays(fromDB(h2.data));
       // ฟอร์มที่ถูกย้ายไปมอบหมายคนอื่นจะไม่ส่ง realtime มาหาเรา (RLS กรองแถวที่เราไม่เห็นแล้ว) → ดึงทั้งตารางแทนที่ของเดิม
       if (f2.data) setDataForms(fromDB(f2.data));
+      if (d2.data) setEmployeeDocs(fromDB(d2.data));
     };
     // display_order เป็นตารางเล็ก (ไม่มีรูป) ดึงใหม่ทั้งตารางถูกกว่าไล่ diff ทีละแถว
     let orderTimer = null;
@@ -421,7 +428,7 @@ export default function App() {
   const jumpToNotification = (n) => {
     if (n.type === 'pending_user') setView('users');
     else if (n.type === 'payroll_incomplete' || n.type === 'pending_raise') { if (n.businessId) changeBusiness(n.businessId); setView(n.type === 'payroll_incomplete' ? 'payroll' : 'employees'); }
-    else if (n.type === 'permit_expiry' || n.type === 'passport_expiry' || n.type === 'idcard_expiry' || n.type === 'birthday' || n.type === 'vacancy') { if (n.businessId) changeBusiness(n.businessId); setView('employees'); }
+    else if (n.type === 'permit_expiry' || n.type === 'passport_expiry' || n.type === 'idcard_expiry' || n.type === 'homecard_expiry' || n.type === 'pinkcard_expiry' || n.type === 'otherdoc_expiry' || n.type === 'birthday' || n.type === 'vacancy') { if (n.businessId) changeBusiness(n.businessId); setView('employees'); }
     else if (n.type === 'recurring_task_short') { if (n.businessId) changeBusiness(n.businessId); setView('recurringtasks'); }
     else if (n.type === 'form_reminder' || n.type === 'form_overdue' || n.type === 'form_missing') setView(n.userId ? 'myforms' : 'dataforms');
     else { if (n.businessId) changeBusiness(n.businessId); setView('positions'); }
@@ -438,7 +445,7 @@ export default function App() {
   // ---- สร้าง/อัปเดต notifications (owner client) — reconcile แบบ derived ----
   const syncNotifications = async () => {
     // ดึงข้อมูลล่าสุด
-    const [{ data: emps }, { data: poss }, { data: bizs }, { data: zns }, { data: profs }, { data: pendingRaises }, { data: settingsRow }] = await Promise.all([
+    const [{ data: emps }, { data: poss }, { data: bizs }, { data: zns }, { data: profs }, { data: pendingRaises }, { data: settingsRow }, { data: docRows }] = await Promise.all([
       supabase.from('employees').select(EMPLOYEE_LITE_COLUMNS), // ไม่ต้องใช้รูป
       supabase.from('positions').select('*'),
       supabase.from('businesses').select('id,name'),            // ไม่ต้องใช้โลโก้
@@ -446,6 +453,7 @@ export default function App() {
       supabase.from('user_profiles').select('id,name,role'),
       supabase.from('salary_changes').select('*').eq('status', 'pending'),
       supabase.from('app_settings').select('expiry_warn_months, birthday_notify_enabled, birthday_warn_days').eq('id', 1).maybeSingle(),
+      supabase.from('employee_documents').select('*'),
     ]);
     const warnMonths = settingsRow?.expiry_warn_months ?? 2;
     const bdayOn = settingsRow?.birthday_notify_enabled ?? true;
@@ -461,13 +469,17 @@ export default function App() {
     PR.filter((p) => p.role === 'pending').forEach((p) => {
       desired.push({ dedupeKey: `pending_user:${p.id}`, businessId: null, zoneId: null, type: 'pending_user', severity: 'warning', title: 'มีผู้ใช้รออนุมัติ', body: `${p.name || p.id} สมัครเข้าระบบ — รอกำหนดสิทธิ์` });
     });
-    // 2) เอกสารใกล้หมดอายุ (active) — บัตรแรงงาน / พาสปอร์ต / บัตรประจำตัว
+    // 2) เอกสารใกล้หมดอายุ (active) — เอกสารแรงงานต่างชาติจาก employee_documents + บัตรประจำตัว
     //    เตือนเมื่อหมดอายุภายใน warnMonths เดือน หรือหมดอายุแล้ว (ตั้งค่าได้ที่หน้า "ตั้งค่า")
     const warnCutoff = new Date(today);
     warnCutoff.setMonth(warnCutoff.getMonth() + warnMonths);
+    // โหลด employee_documents ไม่ได้ → ใช้ช่องเดิมใน employees ไปก่อน (trigger เขียนให้ตรงกันอยู่แล้ว)
+    if (docRows) desired.push(...docAlerts(active, fromDB(docRows), warnMonths, today));
     const docChecks = [
+      ...(docRows ? [] : [
       { type: 'permit_expiry',  title: 'บัตรแรงงานใกล้หมดอายุ',   when: (e) => e.hasWorkPermit && e.workPermitExpiry, date: (e) => e.workPermitExpiry },
       { type: 'passport_expiry', title: 'พาสปอร์ตใกล้หมดอายุ',     when: (e) => e.hasPassport && e.passportExpiry,    date: (e) => e.passportExpiry },
+      ]),
       { type: 'idcard_expiry',   title: 'บัตรประจำตัวใกล้หมดอายุ', when: (e) => !!e.idCardExpiry,                     date: (e) => e.idCardExpiry },
     ];
     docChecks.forEach((dc) => {
@@ -558,7 +570,7 @@ export default function App() {
 
     // reconcile: ลบของเก่าที่ไม่อยู่ในชุดปัจจุบัน + insert ที่ขาด
     // ลบเฉพาะแจ้งเตือนชนิด "คำนวณจากสถานะ" (derived) — ไม่แตะแจ้งเตือนแบบ event (เช่น ตั้งเบิก expense_*)
-    const DERIVED_TYPES = ['pending_user', 'permit_expiry', 'passport_expiry', 'idcard_expiry', 'birthday', 'vacancy', 'understaffed', 'overstaffed', 'payroll_incomplete', 'pending_raise', 'recurring_task_short'];
+    const DERIVED_TYPES = ['pending_user', 'permit_expiry', 'passport_expiry', 'idcard_expiry', ...(docRows ? ['homecard_expiry', 'pinkcard_expiry', 'otherdoc_expiry'] : []), 'birthday', 'vacancy', 'understaffed', 'overstaffed', 'payroll_incomplete', 'pending_raise', 'recurring_task_short'];
     const { data: existing } = await supabase.from('notifications').select('id,dedupe_key,type');
     const existKeys = new Set((existing || []).map((n) => n.dedupe_key));
     const desiredKeys = new Set(desired.map((d) => d.dedupeKey));
@@ -615,6 +627,7 @@ export default function App() {
         setEmployees((prev) => prev.map((e) => (e.positionId === id ? { ...e, positionId: null } : e)));
       } else if (table === 'employees') {
         setEmployees((prev) => prev.map((e) => (e.managerId === id ? { ...e, managerId: null } : e)));
+        setEmployeeDocs((prev) => prev && prev.filter((d) => d.employeeId !== id));
       }
       return;
     }
@@ -673,6 +686,35 @@ export default function App() {
       delete: (id) => deleteRow('employees', id),
       resign: (id, d) => updateRow('employees', id, { status: 'resigned', resignedDate: d.resignedDate, resignReason: d.resignReason, resignNote: d.resignNote }),
       rehire: (id) => updateRow('employees', id, { status: 'active', resignedDate: null, resignReason: null, resignNote: null }),
+    },
+    // เอกสารแรงงานต่างชาติ — เขียนเฉพาะแถวที่เปลี่ยน (diffDocs) · id สร้างที่เครื่อง กดบันทึกซ้ำจึงไม่เกิดแถวซ้ำ
+    employeeDoc: {
+      save: async (employeeId, { upserts, deletes }) => {
+        const fail = (msg) => { alert(`ข้อมูลพนักงานบันทึกแล้ว แต่เอกสารยังไม่เข้า: ${msg}\nกดบันทึกอีกครั้งได้เลย`); return false; };
+        writeEpochRef.current += 1; // กัน refetchCore ที่ค้างอยู่เอารายการเก่ามาทับ
+        if (upserts.length) {
+          const { data, error } = await supabase.from('employee_documents').upsert(upserts.map((d) => ({
+            id: d.id, employee_id: employeeId, doc_type: d.docType, title: d.docType === 'other' ? d.title.trim() : null,
+            files: d.files, start_date: d.startDate || null, end_date: d.endDate || null, updated_at: new Date().toISOString(),
+          }))).select();
+          if (error) return fail(error.message);
+          const rows = fromDB(data || []);
+          const ids = new Set(rows.map((r) => r.id));
+          setEmployeeDocs((prev) => [...(prev || []).filter((r) => !ids.has(r.id)), ...rows]);
+        }
+        if (deletes.length) {
+          const { error } = await supabase.from('employee_documents').delete().in('id', deletes);
+          if (error) return fail(error.message);
+          // RLS ที่ไม่ให้ลบจะไม่ error แต่ลบ 0 แถว → เช็กว่ายังเหลือไหม
+          const { data: still, error: chkErr } = await supabase.from('employee_documents').select('id').in('id', deletes);
+          if (chkErr) return fail(chkErr.message);
+          const left = new Set((still || []).map((r) => r.id));
+          setEmployeeDocs((prev) => (prev || []).filter((r) => !deletes.includes(r.id) || left.has(r.id)));
+          if (left.size) return fail('ไม่มีสิทธิ์เอาเอกสารบางรายการออก');
+        }
+        writeEpochRef.current += 1;
+        return true;
+      },
     },
     // ลำดับที่ผู้ใช้ลากจัดเอง — ส่งเฉพาะแถวที่ตำแหน่งเปลี่ยนจริง
     displayOrder: {
@@ -1111,6 +1153,7 @@ export default function App() {
             businesses={businesses}
             zones={zones}
             employees={employees}
+            employeeDocs={employeeDocs}
             positions={positions}
             profiles={profiles}
             dataForms={dataForms}
@@ -1156,6 +1199,8 @@ export default function App() {
             activeZoneId={activeZoneId}
             setActiveZoneId={setActiveZoneId}
             publicHolidays={publicHolidays}
+            employeeDocs={employeeDocs}
+            expiryWarnMonths={expiryWarnMonths}
             ops={ops}
           />
         )}
