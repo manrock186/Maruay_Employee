@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Users, ChevronRight, AlertTriangle, CheckCircle2, CalendarClock, ClipboardCheck, ClipboardX, Wallet, UserPlus, UserMinus, Hourglass, CreditCard, BookOpen, Shield, Bell, Clock, Send } from 'lucide-react';
 import { dispName, isActive } from '../lib/format.js';
 import { MONTH_NAMES } from '../lib/payroll.js';
+import { docOfAlert, docName } from '../lib/employeeDocs.js';
 import { isProbationPeriod } from '../lib/probation.js';
 import { formDuePeriod, formDueDate, isSubmitted, clampDueDay, LAST_DAY } from '../lib/dataForms.js';
 import { isVisibleNoti, NOTI_META } from '../components/NotificationBell.jsx';
@@ -12,9 +13,11 @@ import { SsoDashboardCard } from '../components/SsoDashboardCard.jsx';
 // เรียงตามสิ่งที่ต้องทำ: วันทำเงินเดือน → ข้อมูลจากผู้จัดการ → สถานะเงินเดือนแต่ละธุรกิจ → เรื่องที่ต้องดู (แจ้งเตือน) → ตัวเลขพนักงาน
 
 const DOC_TYPES = {
-  permit_expiry:   { label: 'บัตรแรงงาน', icon: CreditCard, field: 'workPermitExpiry' },
+  permit_expiry:   { label: 'ใบอนุญาตทำงาน', icon: CreditCard, field: 'workPermitExpiry' },
   passport_expiry: { label: 'พาสปอร์ต', icon: BookOpen, field: 'passportExpiry' },
   idcard_expiry:   { label: 'บัตรประจำตัว', icon: Shield, field: 'idCardExpiry' },
+  homecard_expiry: { label: 'บัตรแรงงานประเทศต้นทาง', icon: CreditCard },
+  otherdoc_expiry: { label: 'เอกสารอื่น', icon: BookOpen },
 };
 const FORM_NOTI = ['form_reminder', 'form_overdue', 'form_missing'];
 const STAFF_NOTI = ['vacancy', 'understaffed', 'overstaffed'];
@@ -40,7 +43,7 @@ function Card({ title, icon: Icon, right, children, tone = 'stone' }) {
   );
 }
 
-function Dashboard({ profile, userId, businesses, zones, employees, positions, profiles, dataForms, notifications, activeBusinessId, setActiveBusinessId, setView, onJump, ops }) {
+function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs = null, positions, profiles, dataForms, notifications, activeBusinessId, setActiveBusinessId, setView, onJump, ops }) {
   const { isOwner, isBM, isZM, isViewer } = profile;
   // เรื่องเงินเดือนในหน้าภาพรวม (วันทำเงินเดือน / ปิดงวด / แจ้งเตือนเงินเดือน) = เจ้าของเท่านั้น
   // ผู้จัดการ (แม้มีสิทธิ์เงินเดือน) และพนักงานอื่นไม่เห็น — ผู้กรอกฟอร์มเห็นแค่คำเตือนฟอร์มของตัวเอง
@@ -134,10 +137,12 @@ function Dashboard({ profile, userId, businesses, zones, employees, positions, p
   const docs = useMemo(() => notis.filter((n) => DOC_TYPES[n.type]).map((n) => {
     const empId = String(n.dedupeKey || '').split(':')[1];
     const emp = employees.find((e) => e.id === empId);
-    const raw = emp?.[DOC_TYPES[n.type].field];
+    const doc = docOfAlert(n, employeeDocs);
+    const raw = doc?.endDate || emp?.[DOC_TYPES[n.type].field];
     const exp = raw ? new Date(raw) : null;
-    return { n, emp, meta: DOC_TYPES[n.type], exp, days: exp && !isNaN(exp) ? dayDiff(exp, now) : null };
-  }).sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999)), [notis, employees]);
+    const meta = n.type === 'otherdoc_expiry' && doc ? { ...DOC_TYPES[n.type], label: docName(doc) } : DOC_TYPES[n.type];
+    return { n, emp, meta, exp, days: exp && !isNaN(exp) ? dayDiff(exp, now) : null };
+  }).sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999)), [notis, employees, employeeDocs]);
   const payNotis = notis.filter((n) => n.type === 'payroll_incomplete' || n.type === 'pending_raise');
   const staffNotis = notis.filter((n) => STAFF_NOTI.includes(n.type));
   const otherNotis = notis.filter((n) => !DOC_TYPES[n.type] && !payNotis.includes(n) && !staffNotis.includes(n));

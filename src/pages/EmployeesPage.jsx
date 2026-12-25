@@ -1,17 +1,20 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Users, Building2, MapPin, LogOut, Plus, Edit2, Trash2, Search, X, Upload, UserCircle, Shield, Camera, Calendar, Phone, Mail, AlertCircle, CheckCircle2, Award, Clock, Globe, CreditCard, BookOpen, FileText, ExternalLink, Paperclip, Wallet, TrendingUp, TrendingDown, Hash, Lock } from 'lucide-react';
+import { Users, Building2, MapPin, LogOut, Plus, Edit2, Trash2, Search, X, UserCircle, Shield, Camera, Calendar, Phone, Mail, AlertCircle, CheckCircle2, Award, Clock, CreditCard, FileText, Paperclip, Wallet, TrendingUp, TrendingDown, Hash } from 'lucide-react';
 import { hasSalarySplit, businessPositionId, businessBaseSalary } from '../lib/business.js';
 import { dispName, NATIONALITIES, natLabel, natFlag, isForeign, RESIGN_REASONS, resignLabel, isActive, SALARY_REASONS, salaryReasonLabel } from '../lib/format.js';
 import { WEEKDAY_LABELS, monthlyHolidayQuota, holidayQuotaHint, holidaySchemeLabel } from '../lib/holidays.js';
 import { MONTH_NAMES, fmtMoney, fmt, holidayStats } from '../lib/payroll.js';
-import { uploadDocument, deleteDocument, getDocumentUrl, resizeImage } from '../lib/storage.js';
+import { deleteDocument, resizeImage } from '../lib/storage.js';
+import { docsOf, toFormDoc, docsError, diffDocs } from '../lib/employeeDocs.js';
 import { sso } from '../lib/sso.js';
 import { photoPatch } from '../lib/employeeColumns.js';
 import { SsoPanel } from '../components/SsoPanel.jsx';
-import { Modal, FormField, FormActions, EmptyState, PageHeader, Avatar, PillRadio, InfoItem, DetailBlock } from '../ui/index.jsx';
+import { DocList, MultiDocUpload } from '../components/DocFiles.jsx';
+import { EmployeeDocsEditor, EmployeeDocsView } from '../components/EmployeeDocs.jsx';
+import { Modal, FormField, FormActions, EmptyState, PageHeader, Avatar, InfoItem, DetailBlock } from '../ui/index.jsx';
 
 // ============ EMPLOYEES PAGE ============
-function EmployeesPage({ businesses, zones, positions, employees, profile, activeBusinessId, activeZoneId, setActiveZoneId, publicHolidays = [], ops }) {
+function EmployeesPage({ businesses, zones, positions, employees, profile, activeBusinessId, activeZoneId, setActiveZoneId, publicHolidays = [], employeeDocs = null, expiryWarnMonths = 2, ops }) {
   const [editing, setEditing] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [viewing, setViewing] = useState(null);
@@ -84,8 +87,11 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
     || (isZM && zones.find((z) => (profile.zoneIds || []).includes(z.id))?.businessId)
     || null;
 
-  const save = async (d) => {
+  // docsDiff = เอกสารที่เปลี่ยน (null = โหลดเอกสารไม่ได้ → ไม่แตะ)
+  const save = async (d, docsDiff) => {
     const payload = { ...d, businessId: targetBusinessId };
+    // กดบันทึกซ้ำหลังเพิ่มคนสำเร็จแต่เอกสารไม่เข้า → ใช้เลขที่ได้ไปแล้ว ไม่รันเลขใหม่
+    if (!payload.employeeNumber && editing?.justAdded) payload.employeeNumber = editing.employeeNumber;
     // เลขพนักงานไม่ซ้ำทั้งระบบ (global unique)
     const parseNum = (v) => { const n = parseInt(String(v ?? '').trim(), 10); return Number.isFinite(n) ? n : 0; };
     if (!payload.employeeNumber) {
@@ -104,22 +110,31 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
     const wantSso = Object.prototype.hasOwnProperty.call(payload, 'hasSocialSecurity') ? !!payload.hasSocialSecurity : null;
     delete payload.hasSocialSecurity;
     let empId = editing?.id;
+    let addedRow = null;
     if (empId) { if (!(await ops.employee.update(empId, payload))) return; }
-    else { const row = await ops.employee.add(payload); if (!row) return; empId = row.id; }
+    else { addedRow = await ops.employee.add(payload); if (!addedRow) return; empId = addedRow.id; }
     const ssoBiz = payload.businessId || editing?.businessId;
     const bizMoved = !!(editing?.id && payload.businessId && editing.businessId && payload.businessId !== editing.businessId);
     if (profile.canManagePayroll && wantSso !== null && ssoBiz && (wantSso !== !!editing?.hasSocialSecurity || (wantSso && bizMoved))) {
       await sso.setEnrollment(empId, ssoBiz, wantSso);
       if (wantSso && bizMoved) alert('ย้ายธุรกิจหลัก: สร้างทะเบียนประกันสังคม "รอขึ้นทะเบียน" ที่ธุรกิจใหม่แล้ว\nทะเบียนที่ธุรกิจเดิมยังเปิดอยู่ — ถ้าย้ายบัญชีนายจ้างจริง ให้ปิดที่กล่องประกันสังคมในรายละเอียดพนักงาน');
     }
+    if (docsDiff?.changed) {
+      if (!(await ops.employeeDoc.save(empId, docsDiff))) {
+        // ข้อมูลพนักงานเข้าแล้ว แต่เอกสารยัง → เปิดฟอร์มค้างไว้ให้กดบันทึกอีกครั้ง
+        if (addedRow) setEditing({ ...addedRow, hasSocialSecurity: !!wantSso, justAdded: true });
+        return;
+      }
+      if (isOwner) for (const path of docsDiff.removedFiles) await deleteDocument(path);
+    }
     setShowModal(false); setEditing(null);
   };
   const del = async (id) => {
     if (!confirm('ลบพนักงานคนนี้?')) return;
     const emp = employees.find((e) => e.id === id);
-    const toDelete = [...(emp?.workPermitDocs || []), ...(emp?.passportDocs || []), ...(emp?.applicationDocs || [])];
+    const toDelete = new Set([...(emp?.workPermitDocs || []), ...(emp?.passportDocs || []), ...(emp?.applicationDocs || []), ...docsOf(employeeDocs, id).flatMap((d) => d.files || [])]);
+    if (!(await ops.employee.delete(id))) return; // ลบคนไม่สำเร็จ → ไฟล์ต้องยังอยู่
     for (const path of toDelete) await deleteDocument(path);
-    await ops.employee.delete(id);
   };
   const doResign = async (d) => {
     if (!(await ops.employee.resign(resigningEmp.id, d))) return;
@@ -244,13 +259,13 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
       </div>
       {showModal && (
         <Modal title={editing?.id ? 'แก้ไขข้อมูลพนักงาน' : 'เพิ่มพนักงานใหม่'} onClose={() => { setShowModal(false); setEditing(null); }} wide>
-          <EmployeeForm initial={editing} zones={visibleZones} positions={positions.filter((p) => p.businessId === targetBusinessId)} allPositions={positions} employees={employees.filter((e) => e.businessId === targetBusinessId && e.id !== editing?.id)} businesses={businesses} onSave={save} onCancel={() => { setShowModal(false); setEditing(null); }} lockedZoneId={isZM && (profile.zoneIds || []).length === 1 ? profile.zoneIds[0] : null} allowedZoneIds={isZM ? (profile.zoneIds || []) : null} businessId={targetBusinessId} isOwner={isOwner || isBM} canViewDocs={isOwner} canEditPay={profile.canManagePayroll} publicHolidays={publicHolidays} />
+          <EmployeeForm initial={editing} zones={visibleZones} positions={positions.filter((p) => p.businessId === targetBusinessId)} allPositions={positions} employees={employees.filter((e) => e.businessId === targetBusinessId && e.id !== editing?.id)} businesses={businesses} onSave={save} onCancel={() => { setShowModal(false); setEditing(null); }} lockedZoneId={isZM && (profile.zoneIds || []).length === 1 ? profile.zoneIds[0] : null} allowedZoneIds={isZM ? (profile.zoneIds || []) : null} businessId={targetBusinessId} isOwner={isOwner || isBM} canViewDocs={isOwner} canEditPay={profile.canManagePayroll} publicHolidays={publicHolidays} employeeDocs={employeeDocs} expiryWarnMonths={expiryWarnMonths} />
         </Modal>
       )}
       {viewing && (() => {
         const v = employees.find((e) => e.id === viewing.id) || viewing;
         return (
-        <EmployeeDetailModal employee={v} salaryReload={salaryReload} zones={zones} positions={positions} employees={employees} businesses={businesses} canWrite={canWrite} canResign={canResign} canRaise={profile.canManagePayroll} isOwner={profile.isOwner} ops={ops} onClose={() => setViewing(null)} onEdit={() => { setEditing(v); setShowModal(true); setViewing(null); }} onDelete={() => { del(v.id); setViewing(null); }} onResign={() => setResigningEmp(v)} onRehire={() => doRehire(v)} onRaise={() => setRaisingEmp(v)} />
+        <EmployeeDetailModal employee={v} docs={employeeDocs && docsOf(employeeDocs, v.id)} expiryWarnMonths={expiryWarnMonths} salaryReload={salaryReload} zones={zones} positions={positions} employees={employees} businesses={businesses} canWrite={canWrite} canResign={canResign} canRaise={profile.canManagePayroll} isOwner={profile.isOwner} ops={ops} onClose={() => setViewing(null)} onEdit={() => { setEditing(v); setShowModal(true); setViewing(null); }} onDelete={() => { del(v.id); setViewing(null); }} onResign={() => setResigningEmp(v)} onRehire={() => doRehire(v)} onRaise={() => setRaisingEmp(v)} />
         );
       })()}
       {resigningEmp && (
@@ -443,7 +458,7 @@ function SalaryRaiseModal({ employee, ops, onClose, onSaved }) {
   );
 }
 
-function EmployeeDetailModal({ employee, salaryReload, zones, positions, employees, businesses, canWrite, canResign, canRaise, isOwner = false, ops, onClose, onEdit, onDelete, onResign, onRehire, onRaise }) {
+function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, salaryReload, zones, positions, employees, businesses, canWrite, canResign, canRaise, isOwner = false, ops, onClose, onEdit, onDelete, onResign, onRehire, onRaise }) {
   const zone = zones.find((z) => z.id === employee.zoneId);
   const pos = positions.find((p) => p.id === employee.positionId);
   const mgr = employees.find((e) => e.id === employee.managerId);
@@ -474,15 +489,7 @@ function EmployeeDetailModal({ employee, salaryReload, zones, positions, employe
   const foreign = isForeign(employee.nationality);
   const [showCard, setShowCard] = useState(false);
 
-  // คำนวณว่าบัตรแรงงานหมดอายุหรือใกล้หมดอายุไหม
-  let permitStatus = null;
-  if (employee.workPermitExpiry) {
-    const days = Math.ceil((new Date(employee.workPermitExpiry) - Date.now()) / (24 * 60 * 60 * 1000));
-    if (days < 0) permitStatus = { label: 'หมดอายุแล้ว', cls: 'text-red-700 bg-red-100' };
-    else if (days < 30) permitStatus = { label: `เหลือ ${days} วัน`, cls: 'text-amber-800 bg-amber-100' };
-    else permitStatus = { label: `เหลือ ${days} วัน`, cls: 'text-emerald-700 bg-emerald-50' };
-  }
-  // ข้อความสถานะวันหมดอายุ (ใช้กับบัตรประจำตัว/พาสปอร์ต)
+  // ข้อความสถานะวันหมดอายุ (บัตรประจำตัว)
   const expLabel = (d) => {
     if (!d) return '';
     const days = Math.ceil((new Date(d) - Date.now()) / 86400000);
@@ -563,45 +570,9 @@ function EmployeeDetailModal({ employee, salaryReload, zones, positions, employe
             </div>
           </div>
 
-          {foreign && (
+          {(foreign || docs?.length > 0) && (
             <div className="px-6 pb-2">
-              <div className="bg-sky-50/50 border border-sky-200 rounded-xl p-4">
-                <div className="flex items-center gap-2 mb-3">
-                  <Globe className="w-4 h-4 text-sky-700" />
-                  <h3 className="text-sm font-medium text-sky-900">เอกสารแรงงานต่างด้าว</h3>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
-                  <div className="flex items-start gap-2.5">
-                    <CreditCard className="w-4 h-4 text-stone-400 mt-0.5 flex-shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs text-stone-500">บัตรแรงงาน</div>
-                      <div className="text-sm text-stone-800">
-                        {employee.hasWorkPermit === true ? (
-                          <span className="inline-flex items-center gap-2">
-                            <span className="font-medium">ทำแล้ว</span>
-                            {permitStatus && <span className={`inline-flex px-1.5 py-0.5 text-[10px] font-medium rounded ${permitStatus.cls}`}>{permitStatus.label}</span>}
-                          </span>
-                        ) : employee.hasWorkPermit === false ? <span className="text-amber-700 font-medium">ยังไม่ทำบัตร</span>
-                        : <span className="text-stone-400">—</span>}
-                      </div>
-                      {employee.workPermitExpiry && <div className="text-xs text-stone-500 mt-0.5">หมดอายุ {fmt(employee.workPermitExpiry)}</div>}
-                      <DocList paths={employee.workPermitDocs} canView={isOwner} />
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-2.5">
-                    <BookOpen className="w-4 h-4 text-stone-400 mt-0.5 flex-shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs text-stone-500">พาสปอร์ต</div>
-                      <div className="text-sm text-stone-800">
-                        {employee.hasPassport === true ? <span className="font-medium">มี</span>
-                        : employee.hasPassport === false ? <span className="text-amber-700">ไม่มี</span>
-                        : <span className="text-stone-400">—</span>}
-                      </div>
-                      <DocList paths={employee.passportDocs} canView={isOwner} />
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <EmployeeDocsView docs={docs} employee={employee} canView={isOwner} warnMonths={expiryWarnMonths} />
             </div>
           )}
 
@@ -617,12 +588,11 @@ function EmployeeDetailModal({ employee, salaryReload, zones, positions, employe
             </div>
           )}
 
-          {(employee.address || employee.nationalId || employee.idCardExpiry || employee.passportExpiry || employee.notes) && (
+          {(employee.address || employee.nationalId || employee.idCardExpiry || employee.notes) && (
             <div className="px-6 pb-6 space-y-4 pt-4">
               {employee.address && <DetailBlock icon={MapPin} label="ที่อยู่" value={employee.address} />}
               {employee.nationalId && <DetailBlock icon={Shield} label="เลขบัตรประชาชน" value={employee.nationalId} mono />}
               {employee.idCardExpiry && <DetailBlock icon={Shield} label="บัตรประจำตัวหมดอายุ" value={`${fmt(employee.idCardExpiry)} • ${expLabel(employee.idCardExpiry)}`} />}
-              {employee.passportExpiry && <DetailBlock icon={BookOpen} label="พาสปอร์ตหมดอายุ" value={`${fmt(employee.passportExpiry)} • ${expLabel(employee.passportExpiry)}`} />}
               {employee.notes && <DetailBlock icon={Edit2} label="บันทึกเพิ่มเติม" value={employee.notes} />}
             </div>
           )}
@@ -905,7 +875,7 @@ function EmployeeIDCard({ employee, business, zone, position, onClose }) {
 }
 
 
-function EmployeeForm({ initial, zones, positions, allPositions, employees, businesses, onSave, onCancel, lockedZoneId, allowedZoneIds, businessId, isOwner, canViewDocs = false, canEditPay, publicHolidays = [] }) {
+function EmployeeForm({ initial, zones, positions, allPositions, employees, businesses, onSave, onCancel, lockedZoneId, allowedZoneIds, businessId, isOwner, canViewDocs = false, canEditPay, publicHolidays = [], employeeDocs = null, expiryWarnMonths = 2 }) {
   const [name, setName] = useState(initial?.name || '');
   const [nickname, setNickname] = useState(initial?.nickname || '');
   const [employeeNumber, setEmployeeNumber] = useState(initial?.employeeNumber || '');
@@ -925,12 +895,9 @@ function EmployeeForm({ initial, zones, positions, allPositions, employees, busi
   const [emergencyContact, setEmergencyContact] = useState(initial?.emergencyContact || '');
   const [notes, setNotes] = useState(initial?.notes || '');
   const [nationality, setNationality] = useState(initial?.nationality || 'thai');
-  const [hasWorkPermit, setHasWorkPermit] = useState(initial?.hasWorkPermit ?? null);
-  const [workPermitExpiry, setWorkPermitExpiry] = useState(initial?.workPermitExpiry || '');
-  const [hasPassport, setHasPassport] = useState(initial?.hasPassport ?? null);
-  const [passportExpiry, setPassportExpiry] = useState(initial?.passportExpiry || '');
-  const [workPermitDocs, setWorkPermitDocs] = useState(initial?.workPermitDocs || []);
-  const [passportDocs, setPassportDocs] = useState(initial?.passportDocs || []);
+  // เอกสารแรงงานต่างชาติ — ค่าตั้งต้นจับไว้ตอนเปิดฟอร์ม ใช้เทียบว่าแถวไหนเปลี่ยน
+  const [docsInitial] = useState(() => (employeeDocs ? docsOf(employeeDocs, initial?.id).map(toFormDoc) : null));
+  const [docs, setDocs] = useState(docsInitial || []);
   const [applicationDocs, setApplicationDocs] = useState(initial?.applicationDocs || []);
   const [baseSalary, setBaseSalary] = useState(initial?.baseSalary ?? '');
   const [salarySplitEnabled, setSalarySplitEnabled] = useState(!!(initial?.salarySplit && Object.keys(initial.salarySplit).length));
@@ -977,6 +944,8 @@ function EmployeeForm({ initial, zones, positions, allPositions, employees, busi
   const submit = () => {
     if (!name.trim()) return alert('กรุณากรอกชื่อ');
     if (!zoneId && !isCrossZone) return alert('กรุณาเลือกโซน');
+    const docsProblem = docsInitial && docsError(docsInitial, docs);
+    if (docsProblem) return alert(docsProblem);
     onSave({
       name: name.trim(), nickname: nickname.trim() || null, ...photoPatch(initial, photo),
       employeeNumber: employeeNumber.trim() || null,
@@ -988,12 +957,6 @@ function EmployeeForm({ initial, zones, positions, allPositions, employees, busi
       idCardExpiry: idCardExpiry || null,
       emergencyContact: emergencyContact.trim(), notes: notes.trim(),
       nationality: nationality || null,
-      hasWorkPermit: foreign ? hasWorkPermit : null,
-      workPermitExpiry: foreign && hasWorkPermit === true ? (workPermitExpiry || null) : null,
-      hasPassport: foreign ? hasPassport : null,
-      passportExpiry: foreign && hasPassport === true ? (passportExpiry || null) : null,
-      workPermitDocs: foreign ? workPermitDocs : [],
-      passportDocs: foreign ? passportDocs : [],
       applicationDocs,
       ...(canEditPay ? {
         baseSalary: salarySplitEnabled ? splitTotal : (Number(baseSalary) || 0),
@@ -1009,7 +972,7 @@ function EmployeeForm({ initial, zones, positions, allPositions, employees, busi
         hasSocialSecurity: !!hasSocialSecurity,
         roomFee: Number(roomFee) || 0,
       } : {}),
-    });
+    }, docsInitial && diffDocs(docsInitial, docs));
   };
 
   return (
@@ -1211,41 +1174,8 @@ function EmployeeForm({ initial, zones, positions, allPositions, employees, busi
         </div>
       )}
 
-      {foreign && (
-        <div className="bg-sky-50/50 border border-sky-200 rounded-xl p-4 space-y-4">
-          <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-sky-700" />
-            <h3 className="text-sm font-medium text-sky-900">เอกสารแรงงานต่างด้าว</h3>
-          </div>
-          <FormField label="บัตรแรงงาน">
-            <div className="grid grid-cols-2 gap-2">
-              <PillRadio selected={hasWorkPermit === true} onClick={() => setHasWorkPermit(true)} icon={CheckCircle2}>ทำบัตรแล้ว</PillRadio>
-              <PillRadio selected={hasWorkPermit === false} onClick={() => setHasWorkPermit(false)} icon={Clock}>ยังไม่ทำบัตร</PillRadio>
-            </div>
-          </FormField>
-          {hasWorkPermit === true && (
-            <>
-              <FormField label="บัตรหมดอายุ">
-                <input type="date" value={workPermitExpiry} onChange={(e) => setWorkPermitExpiry(e.target.value)} className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600 bg-white" />
-              </FormField>
-              <MultiDocUpload label="ไฟล์/รูปบัตรแรงงาน" paths={workPermitDocs} businessId={businessId} docType="work_permit" canView={canViewDocs} onChange={setWorkPermitDocs} />
-            </>
-          )}
-          <FormField label="พาสปอร์ต">
-            <div className="grid grid-cols-2 gap-2">
-              <PillRadio selected={hasPassport === true} onClick={() => setHasPassport(true)} icon={BookOpen}>มีพาสปอร์ต</PillRadio>
-              <PillRadio selected={hasPassport === false} onClick={() => setHasPassport(false)} icon={X}>ไม่มี</PillRadio>
-            </div>
-          </FormField>
-          {hasPassport === true && (
-            <>
-              <FormField label="พาสปอร์ตหมดอายุ">
-                <input type="date" value={passportExpiry} onChange={(e) => setPassportExpiry(e.target.value)} className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600 bg-white" />
-              </FormField>
-              <MultiDocUpload label="ไฟล์/รูปพาสปอร์ต" paths={passportDocs} businessId={businessId} docType="passport" canView={canViewDocs} onChange={setPassportDocs} />
-            </>
-          )}
-        </div>
+      {(foreign || docs.length > 0) && (
+        <EmployeeDocsEditor docs={docsInitial && docs} onChange={setDocs} businessId={businessId} canView={canViewDocs} savedIds={(docsInitial || []).map((d) => d.id)} warnMonths={expiryWarnMonths} />
       )}
 
       <div className="bg-stone-50 border border-stone-200 rounded-xl p-4 space-y-3">
@@ -1260,124 +1190,6 @@ function EmployeeForm({ initial, zones, positions, allPositions, employees, busi
       <FormField label="ที่อยู่"><textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600 resize-none" /></FormField>
       <FormField label="บันทึกเพิ่มเติม"><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600 resize-none" /></FormField>
       <FormActions onCancel={onCancel} onSubmit={submit} />
-    </div>
-  );
-}
-
-
-// ไฟล์แนบ (บัตร ปชช./ทะเบียนบ้าน ฯลฯ) — เปิดดูได้เฉพาะ owner · storage policy บังคับซ้ำอีกชั้น
-function DocList({ paths, canView = false }) {
-  const list = Array.isArray(paths) ? paths : [];
-  if (list.length === 0) return null;
-  if (!canView) return (
-    <div className="mt-2 inline-flex items-center gap-1.5 px-2 py-1 text-xs text-stone-500 bg-stone-100 rounded-md border border-stone-200">
-      <Lock className="w-3 h-3" /> มี {list.length} ไฟล์ · เฉพาะเจ้าของดูได้
-    </div>
-  );
-  return (
-    <div className="mt-2 flex flex-wrap gap-1.5">
-      {list.map((p, i) => <DocViewChip key={p} path={p} index={i} total={list.length} />)}
-    </div>
-  );
-}
-
-function DocViewChip({ path, index, total }) {
-  const [opening, setOpening] = useState(false);
-  const filename = path.split('/').pop() || '';
-  const isPdf = filename.toLowerCase().endsWith('.pdf');
-  const open = async () => {
-    setOpening(true);
-    const url = await getDocumentUrl(path);
-    setOpening(false);
-    if (url) window.open(url, '_blank');
-  };
-  const label = total > 1 ? `ไฟล์ ${index + 1}` : 'ดูไฟล์';
-  return (
-    <button type="button" onClick={open} disabled={opening} className="inline-flex items-center gap-1.5 px-2 py-1 text-xs text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 rounded-md font-medium border border-emerald-200 disabled:opacity-50" title={filename}>
-      {isPdf ? <FileText className="w-3 h-3" /> : <Paperclip className="w-3 h-3" />}
-      {opening ? '...' : label}
-    </button>
-  );
-}
-
-function MultiDocUpload({ label, paths, businessId, docType, canView = false, onChange }) {
-  const [uploading, setUploading] = useState(false);
-  // ไฟล์ที่อัปโหลดในรอบนี้ — คนที่ไม่ใช่ owner เอาออกจากรายการได้เฉพาะไฟล์พวกนี้ (กันแนบผิด)
-  const [fresh, setFresh] = useState([]);
-  const fileRef = useRef(null);
-  const list = Array.isArray(paths) ? paths : [];
-
-  const handlePick = async (e) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = '';
-    if (files.length === 0) return;
-    const oversized = files.find((f) => f.size > 10 * 1024 * 1024);
-    if (oversized) return alert(`ไฟล์ ${oversized.name} ใหญ่เกิน 10MB`);
-    setUploading(true);
-    try {
-      const uploaded = [];
-      for (const f of files) {
-        const p = await uploadDocument(f, businessId, docType);
-        if (p) uploaded.push(p);
-      }
-      if (uploaded.length) { setFresh((x) => [...x, ...uploaded]); onChange([...list, ...uploaded]); }
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const removeOne = async (path) => {
-    if (!confirm('ลบไฟล์นี้?')) return;
-    if (canView) await deleteDocument(path); // non-owner ไม่มีสิทธิ์ลบใน storage — แค่ถอดออกจากรายการ
-    onChange(list.filter((p) => p !== path));
-  };
-
-  return (
-    <div>
-      <label className="block text-sm font-medium text-stone-700 mb-1.5">{label}{list.length > 0 && <span className="ml-2 text-xs text-stone-500">({list.length} ไฟล์)</span>}</label>
-      <div className="space-y-2">
-        {list.map((path) => (
-          <DocItem key={path} path={path} canView={canView} canRemove={canView || fresh.includes(path)} onRemove={() => removeOne(path)} />
-        ))}
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="w-full flex items-center justify-center gap-2 px-3 py-2.5 border-2 border-dashed border-stone-300 hover:border-emerald-400 hover:bg-emerald-50/30 rounded-lg text-sm text-stone-600 hover:text-emerald-700 disabled:opacity-50">
-          {uploading ? <><Clock className="w-4 h-4 animate-pulse" /> กำลังอัปโหลด...</> : <><Upload className="w-4 h-4" /> เพิ่มไฟล์{list.length > 0 ? ' (เลือกหลายไฟล์ได้)' : ' (รูปหรือ PDF, ไม่เกิน 10MB ต่อไฟล์)'}</>}
-        </button>
-      </div>
-      <input ref={fileRef} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" onChange={handlePick} className="hidden" />
-    </div>
-  );
-}
-
-function DocItem({ path, canView = false, canRemove = false, onRemove }) {
-  const [opening, setOpening] = useState(false);
-  const filename = path.split('/').pop() || 'ไฟล์';
-  const isPdf = filename.toLowerCase().endsWith('.pdf');
-  const open = async () => {
-    setOpening(true);
-    const url = await getDocumentUrl(path);
-    setOpening(false);
-    if (url) window.open(url, '_blank');
-  };
-  return (
-    <div className="flex items-center gap-2 p-2.5 bg-white border border-stone-200 rounded-lg">
-      <div className="w-9 h-9 rounded bg-emerald-50 flex items-center justify-center flex-shrink-0">
-        {isPdf ? <FileText className="w-4 h-4 text-emerald-700" /> : <Paperclip className="w-4 h-4 text-emerald-700" />}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="text-xs text-stone-500 truncate" title={filename}>{filename}</div>
-      </div>
-      {canView ? (
-        <button type="button" onClick={open} disabled={opening} className="flex items-center gap-1 px-2.5 py-1.5 text-xs text-emerald-700 hover:bg-emerald-50 rounded-md font-medium disabled:opacity-50">
-          <ExternalLink className="w-3.5 h-3.5" />{opening ? '...' : 'ดู'}
-        </button>
-      ) : (
-        <span className="flex items-center gap-1 px-2 text-xs text-stone-400" title="เฉพาะเจ้าของดูได้"><Lock className="w-3.5 h-3.5" /></span>
-      )}
-      {canRemove && (
-        <button type="button" onClick={onRemove} className="p-1.5 text-red-600 hover:bg-red-50 rounded-md">
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
-      )}
     </div>
   );
 }
