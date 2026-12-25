@@ -428,7 +428,7 @@ export default function App() {
   const jumpToNotification = (n) => {
     if (n.type === 'pending_user') setView('users');
     else if (n.type === 'payroll_incomplete' || n.type === 'pending_raise') { if (n.businessId) changeBusiness(n.businessId); setView(n.type === 'payroll_incomplete' ? 'payroll' : 'employees'); }
-    else if (n.type === 'permit_expiry' || n.type === 'passport_expiry' || n.type === 'idcard_expiry' || n.type === 'homecard_expiry' || n.type === 'otherdoc_expiry' || n.type === 'birthday' || n.type === 'vacancy') { if (n.businessId) changeBusiness(n.businessId); setView('employees'); }
+    else if (n.type === 'permit_expiry' || n.type === 'passport_expiry' || n.type === 'idcard_expiry' || n.type === 'homecard_expiry' || n.type === 'pinkcard_expiry' || n.type === 'otherdoc_expiry' || n.type === 'birthday' || n.type === 'vacancy') { if (n.businessId) changeBusiness(n.businessId); setView('employees'); }
     else if (n.type === 'recurring_task_short') { if (n.businessId) changeBusiness(n.businessId); setView('recurringtasks'); }
     else if (n.type === 'form_reminder' || n.type === 'form_overdue' || n.type === 'form_missing') setView(n.userId ? 'myforms' : 'dataforms');
     else { if (n.businessId) changeBusiness(n.businessId); setView('positions'); }
@@ -570,7 +570,7 @@ export default function App() {
 
     // reconcile: ลบของเก่าที่ไม่อยู่ในชุดปัจจุบัน + insert ที่ขาด
     // ลบเฉพาะแจ้งเตือนชนิด "คำนวณจากสถานะ" (derived) — ไม่แตะแจ้งเตือนแบบ event (เช่น ตั้งเบิก expense_*)
-    const DERIVED_TYPES = ['pending_user', 'permit_expiry', 'passport_expiry', 'idcard_expiry', ...(docRows ? ['homecard_expiry', 'otherdoc_expiry'] : []), 'birthday', 'vacancy', 'understaffed', 'overstaffed', 'payroll_incomplete', 'pending_raise', 'recurring_task_short'];
+    const DERIVED_TYPES = ['pending_user', 'permit_expiry', 'passport_expiry', 'idcard_expiry', ...(docRows ? ['homecard_expiry', 'pinkcard_expiry', 'otherdoc_expiry'] : []), 'birthday', 'vacancy', 'understaffed', 'overstaffed', 'payroll_incomplete', 'pending_raise', 'recurring_task_short'];
     const { data: existing } = await supabase.from('notifications').select('id,dedupe_key,type');
     const existKeys = new Set((existing || []).map((n) => n.dedupe_key));
     const desiredKeys = new Set(desired.map((d) => d.dedupeKey));

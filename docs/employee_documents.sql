@@ -10,7 +10,7 @@ begin;
 create table public.employee_documents (
   id          uuid primary key default gen_random_uuid(),
   employee_id uuid not null references public.employees(id) on delete cascade,
-  doc_type    text not null check (doc_type in ('passport', 'home_card', 'work_permit', 'other')),
+  doc_type    text not null check (doc_type in ('passport', 'home_card', 'work_permit', 'pink_card', 'other')),
   title       text,                             -- ชื่อที่พิมพ์เอง ใช้เฉพาะ doc_type = 'other'
   files       text[] not null default '{}',     -- path ใน bucket employee-docs
   start_date  date,

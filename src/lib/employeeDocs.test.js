@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { newDoc, toFormDoc, docsOf, docsError, diffDocs, daysLeft, expiryStatus, latestDocs, docAlerts, docOfAlert } from './employeeDocs.js';
+import { MAIN_DOC_TYPES, newDoc, toFormDoc, docsOf, docsError, diffDocs, daysLeft, expiryStatus, latestDocs, docAlerts, docOfAlert } from './employeeDocs.js';
 
 const today = new Date(2026, 11, 25, 15, 30);
 const doc = (id, docType, extra = {}) => ({ ...newDoc(docType, id), ...extra });
@@ -73,6 +73,11 @@ describe('แจ้งเตือน', () => {
     expect(out[0].severity).toBe('urgent');
     expect(out[2].body).toBe('ทดสอบ — นัดรายงานตัว · เหลือ 17 วัน');
     expect(out.map((n) => docOfAlert(n, rows)?.id)).toEqual(['1', '2', '3']);
+  });
+  it('บัตรสีชมพู: ไม่มีก็ไม่นับว่าขาด แต่ถ้าใส่วันหมดไว้ก็เตือน', () => {
+    expect(MAIN_DOC_TYPES.map((t) => t.value)).toEqual(['passport', 'home_card', 'work_permit']);
+    expect(docAlerts([emp], [row('1', 'pink_card', null)], 2, today)).toEqual([]);
+    expect(docAlerts([emp], [row('1', 'pink_card', '2027-01-10')], 2, today)[0].dedupeKey).toBe('pinkcard_expiry:e1');
   });
   it('คนไทยไม่ถูกเตือนจากตารางนี้', () => {
     expect(docAlerts([{ ...emp, nationality: 'thai' }], [row('1', 'passport', '2026-01-01')], 2, today)).toEqual([]);

@@ -5,10 +5,12 @@ import { isForeign } from './format.js';
 export const DOC_TYPES = [
   { value: 'passport',    label: 'พาสปอร์ต (Passport)',          hint: 'เล่มจากประเทศเดิม',                                      noti: 'passport_expiry', notiTitle: 'พาสปอร์ตใกล้หมดอายุ' },
   { value: 'home_card',   label: 'บัตรแรงงานประเทศต้นทาง',       hint: 'ออกที่ประเทศเดิม (Overseas Worker Identification Card)', noti: 'homecard_expiry', notiTitle: 'บัตรแรงงานประเทศต้นทางใกล้หมดอายุ' },
-  { value: 'work_permit', label: 'ใบอนุญาตทำงาน (Work permit)',  hint: 'ออกที่ไทย',                                               noti: 'permit_expiry',   notiTitle: 'ใบอนุญาตทำงานใกล้หมดอายุ' },
+  { value: 'work_permit', label: 'ใบอนุญาตทำงาน ออกที่ไทย (Work permit)', hint: '',                                               noti: 'permit_expiry',   notiTitle: 'ใบอนุญาตทำงานใกล้หมดอายุ' },
+  { value: 'pink_card',   label: 'บัตรสีชมพู (ถ้ามี)',             hint: '',                                                        noti: 'pinkcard_expiry', notiTitle: 'บัตรสีชมพูใกล้หมดอายุ', optional: true },
   { value: 'other',       label: 'อื่นๆ (พิมพ์ชื่อเอง)',           hint: '',                                                        noti: 'otherdoc_expiry', notiTitle: 'เอกสารใกล้หมดอายุ' },
 ];
-export const MAIN_DOC_TYPES = DOC_TYPES.filter((t) => t.value !== 'other');
+// ชนิดที่หน้ารายละเอียดบอกว่า "ยังไม่ได้ใส่" — ไม่รวมบัตรสีชมพู (มีหรือไม่มีก็ได้) และอื่นๆ
+export const MAIN_DOC_TYPES = DOC_TYPES.filter((t) => t.value !== 'other' && !t.optional);
 const typeOf = (v) => DOC_TYPES.find((t) => t.value === v) || DOC_TYPES[DOC_TYPES.length - 1];
 export const docName = (d) => (d.docType === 'other' ? (d.title?.trim() || 'เอกสารอื่น') : typeOf(d.docType).label);
 

@@ -78,7 +78,7 @@ function EmployeeDocsEditor({ docs, onChange, businessId, canView = false, saved
         if (t.value === 'other') return [];
         return (
           <button key={t.value} type="button" onClick={() => add(t.value)} className="w-full min-h-[56px] flex items-center gap-3 px-3 py-2 text-left border-2 border-dashed border-stone-300 hover:border-emerald-400 rounded-xl">
-            <span className="flex-1 min-w-0"><span className="block text-sm font-medium text-stone-700">{t.label}</span><span className="block text-xs text-stone-500">{t.hint}</span></span>
+            <span className="flex-1 min-w-0"><span className="block text-sm font-medium text-stone-700">{t.label}</span>{t.hint && <span className="block text-xs text-stone-500">{t.hint}</span>}</span>
             <Plus className="w-5 h-5 text-emerald-700 flex-shrink-0" />
           </button>
         );

@@ -17,6 +17,7 @@ const DOC_TYPES = {
   passport_expiry: { label: 'พาสปอร์ต', icon: BookOpen, field: 'passportExpiry' },
   idcard_expiry:   { label: 'บัตรประจำตัว', icon: Shield, field: 'idCardExpiry' },
   homecard_expiry: { label: 'บัตรแรงงานประเทศต้นทาง', icon: CreditCard },
+  pinkcard_expiry: { label: 'บัตรสีชมพู', icon: CreditCard },
   otherdoc_expiry: { label: 'เอกสารอื่น', icon: BookOpen },
 };
 const FORM_NOTI = ['form_reminder', 'form_overdue', 'form_missing'];
