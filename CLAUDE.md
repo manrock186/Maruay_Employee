@@ -6,7 +6,7 @@ Claude Code อ่านไฟล์นี้อัตโนมัติทุ�
 - repo ใช้หลายเครื่อง → `git pull` ก่อนเริ่ม
 
 ## ฐานข้อมูล (Supabase prod · ref `okvkwvfrfyujngjqtcqw` · ข้อมูลพนักงานและเงินเดือนจริง)
-- **ห้ามรัน migration เอง** — แสดง SQL เต็ม + แผน rollback แล้วรอ Golfz อนุมัติก่อนทุกครั้ง
+- **ห้ามรัน migration ก่อน Golfz อนุมัติ** — แสดง SQL เต็ม + แผน rollback แล้วรออนุมัติทุกครั้ง
 - **ห้ามรัน `supabase db reset` เด็ดขาด** — ล้างข้อมูลจริงทั้งหมด
 - `alter` / `drop` / `update` / `delete` → เสนอ SQL ให้ตรวจก่อนรัน
 - `create table` / `insert` seed → รันหลังได้รับอนุมัติในแชท
