@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { billArchive, billFileName, filesFor, billState, groupBills, cellBillState, billKey, bkkDate, shortDate } from './utilityBills.js';
+import { billFileName, filesFor, billState, groupBills, cellBillState, billKey, bkkDate, shortDate } from './utilityBills.js';
 import { computeUtility } from './utility.js';
 import { answerProgress, missingItems, normalizeFields } from './dataForms.js';
 
@@ -87,10 +87,5 @@ describe('ไฟล์บิลและใบเสร็จ', () => {
   it('ชื่อไฟล์ไม่มีตัวอักษรต้องห้าม และบอกเดือนเป็น พ.ศ.', () => {
     expect(billFileName(m, f('1', 'receipt', 2026, 11))).toBe('ใบเสร็จค่าไฟ บ้านใบไม้ 3-46 พ.ย. 2569.pdf');
     expect(billFileName(m, f('1', 'bill', null, null))).toBe('บิลค่าไฟ บ้านใบไม้ 3-46 เข้าเมล 2 ธ.ค. 69.pdf');
-  });
-  it('ย้อนหลัง: เดือนใหม่ก่อน มีไฟล์แต่ไม่มีแถวสถานะก็โชว์ ไฟล์ที่ไม่รู้เดือนแยกไว้', () => {
-    const v = billArchive([m, { ...m, id: 'b', site: 'อื่น' }], [{ meterId: 'a', periodYear: 2026, periodMonth: 10 }], [f('1', 'bill', 2026, 11), f('2', 'receipt', null, null)], { site: 'บ้านใบไม้', year: 2026 });
-    expect(v.months.map((x) => x.month)).toEqual([11, 10]);
-    expect(v.loose.map((x) => x.file.id)).toEqual(['2']);
   });
 });

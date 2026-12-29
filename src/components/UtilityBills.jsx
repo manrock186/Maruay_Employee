@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Receipt, CheckCircle2, Zap, Droplets, FolderDown } from 'lucide-react';
+import { Receipt, CheckCircle2, Zap, Droplets, ListChecks } from 'lucide-react';
 import { fmtMoney } from '../lib/payroll.js';
 import { bkkDate, billKey, billPeriodText, billTotal, filesFor, groupBills, meterName, shortDate } from '../lib/utilityBills.js';
 import { utilityBills } from '../lib/utilityBillsDb.js';
-import { BillFiles, BillArchive } from './UtilityBillFiles.jsx';
+import { BillFiles } from './UtilityBillFiles.jsx';
 import { useUtilityMailCheck, CheckButton, CheckResult, lastCheckText } from './UtilityMailCheck.jsx';
 
 // ============ สถานะจ่ายบิลน้ำ-ไฟ: การ์ดในหน้าภาพรวม + ป้าย/ปุ่มที่ใช้ร่วมกับตาราง "ส่งข้อมูล" ============
@@ -21,7 +21,8 @@ const pillCls = (code) => `inline-block text-xs font-semibold leading-tight px-2
 function BillPill({ state }) { return <span className={pillCls(state.code)}>{state.text}</span>; }
 
 // ปุ่ม "จ่ายแล้ว" → เลือกวันที่จ่าย → ยืนยัน · รายการที่คนกดเองยกเลิกได้ · รายการที่ใบเสร็จ/เว็บยืนยันแล้วไม่มีปุ่ม
-function PaidButton({ meterId, year, month, bill, onChanged }) {
+// inRow = อยู่ในแถวตาราง: ตอนเลือกวันที่ให้ทับแถวเดิมบรรทัดเดียว (ช่องแคบ ใส่ไม่พอ) · ช่องตารางต้องเป็น relative
+function PaidButton({ meterId, year, month, bill, onChanged, inRow = false }) {
   const today = bkkDate();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(today);
@@ -37,7 +38,7 @@ function PaidButton({ meterId, year, month, bill, onChanged }) {
     ? <button type="button" disabled={busy} onClick={() => run(false)} className={`${btn} bg-white border-stone-300 text-stone-700 hover:bg-stone-50`}>ยกเลิก</button> : null;
   if (!open) return <button type="button" onClick={() => { setDate(today); setOpen(true); }} className={`${btn} bg-white border-stone-300 text-stone-800 hover:bg-stone-50`}>จ่ายแล้ว</button>;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={`flex items-center gap-2 ${inRow ? 'absolute inset-y-px left-[60%] right-0 z-10 pr-5 justify-end bg-white whitespace-nowrap' : 'flex-wrap'}`}>
       <label className="text-xs text-stone-500 flex items-center gap-2">จ่ายวันที่
         <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className="min-h-[40px] px-2 rounded-lg border border-stone-300 bg-white text-sm text-stone-800" />
       </label>
@@ -48,12 +49,11 @@ function PaidButton({ meterId, year, month, bill, onChanged }) {
 }
 
 // isOwner → มีปุ่มเช็กบิลจากเมลทันที (อ่านกล่องเมลของเจ้าของ ผู้จัดการจึงไม่เห็นปุ่ม)
-function UtilityBillsCard({ isOwner = false }) {
+function UtilityBillsCard({ isOwner = false, onOpenAll }) {
   const [data, setData] = useState(undefined); // undefined = กำลังโหลด · null = อ่านไม่ได้
   const [justPaid, setJustPaid] = useState(() => new Set());
   const [paidCache, setPaidCache] = useState({}); // บิลเดือนเก่าที่เพิ่งกดจ่าย จะไม่อยู่ในผลโหลดรอบใหม่ → เก็บไว้ให้ยกเลิกได้
   const [reload, setReload] = useState(0);
-  const [archive, setArchive] = useState(false);
   const check = useUtilityMailCheck(isOwner, () => setReload((n) => n + 1));
   const today = bkkDate();
   const [year, month] = today.split('-').map(Number);
@@ -134,12 +134,11 @@ function UtilityBillsCard({ isOwner = false }) {
       ) : (
         <div className="px-5 py-7 border-t border-stone-100 text-center text-sm text-stone-600"><CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-green-600" />ไม่มีบิลค้างตามที่เช็กไว้ล่าสุด</div>
       )}
-      {data.files && (
+      {onOpenAll && (
         <div className="px-5 pt-4 pb-4 border-t border-stone-100">
-          <button type="button" onClick={() => setArchive(true)} className="min-h-[44px] w-full md:w-auto px-4 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-sm font-medium text-stone-800 inline-flex items-center justify-center gap-2"><FolderDown className="w-4 h-4" />บิลและใบเสร็จย้อนหลัง</button>
+          <button type="button" onClick={onOpenAll} className="min-h-[44px] w-full md:w-auto px-4 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-sm font-medium text-stone-800 inline-flex items-center justify-center gap-2"><ListChecks className="w-4 h-4" />ดูบิลทุกที่ ทั้งจ่ายแล้วและยังไม่จ่าย</button>
         </div>
       )}
-      {archive && <BillArchive onClose={() => setArchive(false)} />}
       <div className="px-5 py-3 border-t border-stone-100 text-xs text-stone-500 space-y-0.5">
         {view.sites.length > 0 && view.clear.length > 0 && <div>ไม่มีบิลค้างตามที่เช็กไว้: {view.clear.join(', ')}</div>}
         {view.waiting > 0 && <div>ยังไม่มีบิลของเดือนนี้ {view.waiting} มิเตอร์</div>}
