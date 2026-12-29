@@ -1,7 +1,7 @@
 // ============ หน้า "บิลน้ำไฟ" (ทุกที่รวมกัน) — logic ล้วน ============
 // 1 แถว = มิเตอร์ × เดือนบิล · เดือนที่มีแต่ไฟล์ (ไม่มีแถวใน utility_bills) = bill: null ไม่นับเป็นบิลและไม่เข้ายอดรวม
 // บิลยังไม่มา = waiting: true (bill: null) เฉพาะเดือนนี้กับเดือนก่อน · ไม่นับเป็นบิล ไม่เข้ายอดรวม ไม่ขึ้นในตัวกรองยังไม่จ่าย/จ่ายแล้ว
-import { bkkDate, billKey, billState, billTotal, filesFor } from './utilityBills.js';
+import { bkkDate, billKey, billState, billTotal, daysBetween, filesFor, shortDate } from './utilityBills.js';
 
 const money = (n) => Math.round(n * 100) / 100;
 const sumBills = (rows) => {
@@ -21,6 +21,54 @@ function orderMeters(meters) {
   const list = (meters || []).filter((m) => m.active !== false).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
   const sites = [...new Set(list.map((m) => m.site))];
   return { sites, list: sites.flatMap((s) => list.filter((m) => m.site === s)) };
+}
+
+// ---- "ปกติมาวันที่ ..." ของแถวบิลยังไม่มา ----
+// วันที่บิลมาเก็บเป็นตำแหน่งเทียบกับเดือนบิล: 18 = วันที่ 18 ของเดือนนั้น · 31 + 2 = วันที่ 2 ของเดือนถัดไป
+// บิลเข้าเมลแล้ว 3 เดือนขึ้นไป = ใช้วันที่เข้าเมลจริง (12 เดือนล่าสุด) · น้อยกว่านั้น = คาดจากวันครบกำหนดช่วยด้วย จึงเขียนว่า "น่าจะ"
+const REAL_MIN = 3;
+const EST_GRACE = 3; // วันที่คาดเอง คลาดได้ 3 วันก่อนบอกว่าเลยมา
+const slotOf = (date, p) => { const [y, m, d] = date.split('-').map(Number); return (y * 12 + m - (Math.floor(p / 100) * 12 + (p % 100))) * 31 + d; };
+const slotDate = (slot, p) => {
+  const k = Math.floor((slot - 1) / 31);
+  const n = Math.floor(p / 100) * 12 + (p % 100) - 1 + k;
+  const y = Math.floor(n / 12), m = (n % 12) + 1;
+  const day = Math.min(slot - k * 31, new Date(Date.UTC(y, m, 0)).getUTCDate());
+  return `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+};
+// บิลออกก่อนครบกำหนดราว 10 วัน (การไฟฟ้ารายเล็กและการประปา) หรือ 15 วัน (การไฟฟ้ารายใหญ่)
+// จดหน่วยช้าสุดคือสิ้นเดือน กำหนด 10 วันจึงไม่เกินวันที่ 14 ของเดือนถัดไป · ช้ากว่านั้น = แบบ 15 วัน
+const issuedFromDue = (due, p, kind) => {
+  const gap = kind !== 'water' && slotOf(due, p) > 31 + 14 ? 15 : 10;
+  return new Date(Date.parse(`${due}T00:00:00Z`) - gap * 86400000).toISOString().slice(0, 10);
+};
+const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor((list.length - 1) / 2)];
+
+// → { text, late } · null = ไม่มีบิลเก่าให้ดู · bills/files = ของมิเตอร์นี้เท่านั้น
+function usualArrival(meter, bills, files, year, month, today = bkkDate()) {
+  const p = year * 100 + month;
+  const real = new Map(), guess = new Map();
+  (files || []).forEach((f) => {
+    if (f.kind !== 'bill' || !f.periodMonth || !f.receivedAt) return;
+    const at = f.periodYear * 100 + f.periodMonth;
+    const s = slotOf(bkkDate(f.receivedAt), at);
+    if (at < p && s > 0 && s <= 62 && !(real.get(at) <= s)) real.set(at, s);
+  });
+  (bills || []).forEach((b) => {
+    const at = b.periodYear * 100 + b.periodMonth;
+    if (at < p && b.dueDate && !real.has(at)) guess.set(at, slotOf(issuedFromDue(b.dueDate, at, meter.kind), at));
+  });
+  const sure = real.size >= REAL_MIN;
+  const slots = [...(sure ? real : new Map([...guess, ...real]))].sort((a, b) => b[0] - a[0]).slice(0, 12).map((x) => x[1]);
+  if (!slots.length) return null;
+  const mid = middle(slots);
+  const steady = slots.filter((s) => Math.abs(s - mid) <= 1).length >= slots.length * 0.8;
+  const from = slotDate(sure && !steady ? Math.min(...slots) : mid, p);
+  const to = slotDate(sure && !steady ? Math.max(...slots) : mid, p);
+  const over = daysBetween(today, to);
+  const late = over > (sure ? 0 : EST_GRACE) ? over : 0;
+  const when = from !== to ? `ปกติมาช่วง ${shortDate(from, today)} ถึง ${shortDate(to, today)}` : `${sure ? 'ปกติมาวันที่' : 'น่าจะมาราววันที่'} ${shortDate(to, today)}`;
+  return { text: when, late };
 }
 
 // filter: year/month (0 = ทั้งหมด) · site ('' = ทุกที่) · status 'all' | 'unpaid' | 'paid'
@@ -55,7 +103,9 @@ function billOverview(meters, bills, files, { year = 0, month = 0, site = '', st
         const bill = billOf.get(billKey({ meterId: meter.id, periodYear: y, periodMonth: m })) || null;
         const own = filesFor(dated, meter.id, y, m);
         const hasFile = own.bill.length + own.receipt.length > 0;
-        return { meter, bill, files: own, state: bill && billState(bill, today), waiting: !bill && !hasFile && isDue(meter, y * 100 + m), hasFile };
+        const waiting = !bill && !hasFile && isDue(meter, y * 100 + m);
+        const usual = waiting ? usualArrival(meter, [...billOf.values()].filter((b) => b.meterId === meter.id), dated.filter((f) => f.meterId === meter.id), y, m, today) : null;
+        return { meter, bill, files: own, state: bill && billState(bill, today), waiting, usual, hasFile };
       }).filter((r) => r.bill || r.hasFile || r.waiting),
     }));
   const all = groups.flatMap((g) => g.rows);
@@ -78,4 +128,4 @@ function billOverview(meters, bills, files, { year = 0, month = 0, site = '', st
   };
 }
 
-export { billOverview };
+export { billOverview, usualArrival };

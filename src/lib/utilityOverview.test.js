@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { billOverview } from './utilityOverview.js';
+import { billOverview, usualArrival } from './utilityOverview.js';
 
 const today = '2026-12-29';
 const M = [
@@ -67,6 +67,44 @@ describe('หน้ารวมบิลน้ำไฟ', () => {
     expect(v.loose.map((x) => x.file.id)).toEqual(['3']);
     expect(v.totals.all.n).toBe(5);
     expect(view({ status: 'paid' }, [F('1', 'b', 'receipt', 2025, 12)]).months.flatMap((m) => m.sites).every((s) => s.rows.every((r) => r.bill))).toBe(true);
+  });
+  describe('ปกติมาวันที่', () => {
+    const el = { id: 'm', kind: 'electric' };
+    const mails = (list) => list.map(([y, m, at], i) => F(String(i), 'm', 'bill', y, m, `${at}T03:00:00Z`));
+    const due = (y, m, dueDate) => B('m', y, m, 1, 'paid', { dueDate });
+    const say = (meter, b, f, y, m, t = today) => { const u = usualArrival(meter, b, f, y, m, t); return u && [u.text, u.late]; };
+    it('บิลเข้าเมลสม่ำเสมอ = วันเดียว ข้ามเดือนข้ามปีได้ และบอกเมื่อเลยมา', () => {
+      const f = mails([[2026, 8, '2026-09-02'], [2026, 9, '2026-10-02'], [2026, 10, '2026-11-03'], [2026, 11, '2026-12-02']]);
+      expect(say(el, [], f, 2026, 12)).toEqual(['ปกติมาวันที่ 2 ม.ค. 70', 0]);
+      expect(say(el, [], f, 2026, 12, '2027-01-02')).toEqual(['ปกติมาวันที่ 2 ม.ค.', 0]);
+      expect(say(el, [], f, 2026, 12, '2027-01-05')).toEqual(['ปกติมาวันที่ 2 ม.ค.', 3]);
+    });
+    it('บิลเข้าเมลไม่ตรงกัน = เป็นช่วง และเลยมานับจากปลายช่วง', () => {
+      const f = mails([[2026, 9, '2026-09-18'], [2026, 10, '2026-11-05'], [2026, 11, '2026-11-24'], [2026, 8, '2026-08-20']]);
+      expect(say(el, [], f, 2026, 12)).toEqual(['ปกติมาช่วง 18 ธ.ค. ถึง 5 ม.ค. 70', 0]);
+      expect(say(el, [], f, 2026, 12, '2027-01-07')[1]).toBe(2);
+    });
+    it('ยังไม่มีบิลในเมล = คาดจากวันครบกำหนด ใช้คำว่าน่าจะ และเผื่อ 3 วัน', () => {
+      expect(say(el, [due(2026, 11, '2026-12-11')], null, 2026, 12)).toEqual(['น่าจะมาราววันที่ 1 ม.ค. 70', 0]);
+      expect(say(el, [due(2026, 11, '2026-12-17')], null, 2026, 12)).toEqual(['น่าจะมาราววันที่ 2 ม.ค. 70', 0]);
+      expect(say({ id: 'm', kind: 'water' }, [due(2026, 12, '2026-12-31')], null, 2027, 1, '2027-01-02')).toEqual(['น่าจะมาราววันที่ 21 ม.ค.', 0]);
+      const b = [due(2026, 11, '2026-12-11')];
+      expect([say(el, b, null, 2026, 12, '2027-01-04')[1], say(el, b, null, 2026, 12, '2027-01-05')[1]]).toEqual([0, 4]);
+    });
+    it('บิลเข้าเมลครบ 3 เดือนแล้วเลิกใช้วันที่คาด · ไม่มีบิลเก่าเลย = ไม่เขียนวัน', () => {
+      const b = [due(2026, 8, '2026-09-25')];
+      const f = mails([[2026, 9, '2026-10-01'], [2026, 10, '2026-11-01'], [2026, 11, '2026-12-01']]);
+      expect(say(el, b, f.slice(0, 2), 2026, 11)[0]).toBe('น่าจะมาราววันที่ 1 ธ.ค.');
+      expect(say(el, b, f, 2026, 12)[0]).toBe('ปกติมาวันที่ 1 ม.ค. 70');
+      expect(say(el, [B('m', 2026, 11, 1, 'paid', { dueDate: null })], null, 2026, 12)).toBeNull();
+    });
+    it('วันที่ 30 ในเดือนกุมภาพันธ์ = วันสุดท้ายของเดือน', () => {
+      expect(say(el, [], mails([[2026, 10, '2026-10-30'], [2026, 11, '2026-11-30'], [2026, 12, '2026-12-30']]), 2027, 2, '2027-02-01')).toEqual(['ปกติมาวันที่ 28 ก.พ.', 0]);
+    });
+    it('ใส่เฉพาะแถวบิลยังไม่มา', () => {
+      const rows = view().months[0].sites.flatMap((s) => s.rows);
+      expect(rows.map((r) => [r.meter.id, r.waiting, !!r.usual])).toEqual([['a', false, false], ['c', false, false], ['b', true, true]]);
+    });
   });
   it('ไม่มีข้อมูลก็ไม่พัง', () => {
     expect(billOverview([], [], null, { today })).toMatchObject({ sites: [], years: [], months: [], loose: [] });
