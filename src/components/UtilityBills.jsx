@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Receipt, CheckCircle2, Zap, Droplets } from 'lucide-react';
+import { Receipt, CheckCircle2, Zap, Droplets, FolderDown } from 'lucide-react';
 import { fmtMoney } from '../lib/payroll.js';
-import { bkkDate, billKey, billPeriodText, billTotal, groupBills, meterName, shortDate } from '../lib/utilityBills.js';
+import { bkkDate, billKey, billPeriodText, billTotal, filesFor, groupBills, meterName, shortDate } from '../lib/utilityBills.js';
 import { utilityBills } from '../lib/utilityBillsDb.js';
+import { BillFiles, BillArchive } from './UtilityBillFiles.jsx';
 import { useUtilityMailCheck, CheckButton, CheckResult, lastCheckText } from './UtilityMailCheck.jsx';
 
 // ============ สถานะจ่ายบิลน้ำ-ไฟ: การ์ดในหน้าภาพรวม + ป้าย/ปุ่มที่ใช้ร่วมกับตาราง "ส่งข้อมูล" ============
@@ -52,6 +53,7 @@ function UtilityBillsCard({ isOwner = false }) {
   const [justPaid, setJustPaid] = useState(() => new Set());
   const [paidCache, setPaidCache] = useState({}); // บิลเดือนเก่าที่เพิ่งกดจ่าย จะไม่อยู่ในผลโหลดรอบใหม่ → เก็บไว้ให้ยกเลิกได้
   const [reload, setReload] = useState(0);
+  const [archive, setArchive] = useState(false);
   const check = useUtilityMailCheck(isOwner, () => setReload((n) => n + 1));
   const today = bkkDate();
   const [year, month] = today.split('-').map(Number);
@@ -122,6 +124,7 @@ function UtilityBillsCard({ isOwner = false }) {
                       </div>
                       <PaidButton meterId={meter.id} year={bill.periodYear} month={bill.periodMonth} bill={bill} onChanged={changed(bill)} />
                     </div>
+                    {data.files && <BillFiles meter={meter} files={filesFor(data.files, meter.id, bill.periodYear, bill.periodMonth)} paid={bill.status === 'paid'} />}
                   </div>
                 );
               })}
@@ -131,6 +134,12 @@ function UtilityBillsCard({ isOwner = false }) {
       ) : (
         <div className="px-5 py-7 border-t border-stone-100 text-center text-sm text-stone-600"><CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-green-600" />ไม่มีบิลค้างตามที่เช็กไว้ล่าสุด</div>
       )}
+      {data.files && (
+        <div className="px-5 pt-4 pb-4 border-t border-stone-100">
+          <button type="button" onClick={() => setArchive(true)} className="min-h-[44px] w-full md:w-auto px-4 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-sm font-medium text-stone-800 inline-flex items-center justify-center gap-2"><FolderDown className="w-4 h-4" />บิลและใบเสร็จย้อนหลัง</button>
+        </div>
+      )}
+      {archive && <BillArchive onClose={() => setArchive(false)} />}
       <div className="px-5 py-3 border-t border-stone-100 text-xs text-stone-500 space-y-0.5">
         {view.sites.length > 0 && view.clear.length > 0 && <div>ไม่มีบิลค้างตามที่เช็กไว้: {view.clear.join(', ')}</div>}
         {view.waiting > 0 && <div>ยังไม่มีบิลของเดือนนี้ {view.waiting} มิเตอร์</div>}

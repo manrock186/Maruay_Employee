@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { billState, groupBills, cellBillState, billKey, bkkDate, shortDate } from './utilityBills.js';
+import { billArchive, billFileName, filesFor, billState, groupBills, cellBillState, billKey, bkkDate, shortDate } from './utilityBills.js';
 import { computeUtility } from './utility.js';
 import { answerProgress, missingItems, normalizeFields } from './dataForms.js';
 
@@ -73,5 +73,24 @@ describe('ไม่กระทบคอมและความครบขอ�
     const cfg = { mode: 'expense', expense: [{ formId: 'f', fieldKey: 'ledger', rowKey: 'e_1', colKey: 'amount' }], income: [] };
     const r = computeUtility(cfg, [{ id: 'f', name: 'f', fields }], { f: [{ year: 2026, month: 12, answers, status: 'submitted' }] }, { year: 2026, month: 12 });
     expect(JSON.stringify(r)).toContain('100');
+  });
+});
+
+describe('ไฟล์บิลและใบเสร็จ', () => {
+  const m = { id: 'a', kind: 'electric', site: 'บ้านใบไม้', label: '3/46', sortOrder: 1 };
+  const f = (id, kind, y, mo, at = '2026-12-02T03:00:00Z') => ({ id, meterId: 'a', kind, periodYear: y, periodMonth: mo, receivedAt: at, path: `a/${kind}/${id}.pdf` });
+  it('จับคู่ตามมิเตอร์และเดือน ใบใหม่ก่อน', () => {
+    const r = filesFor([f('1', 'bill', 2026, 11), f('2', 'receipt', 2026, 11, '2026-12-01T00:00:00Z'), f('3', 'receipt', 2026, 11), f('4', 'bill', 2026, 10)], 'a', 2026, 11);
+    expect([r.bill.map((x) => x.id), r.receipt.map((x) => x.id)]).toEqual([['1'], ['3', '2']]);
+    expect(filesFor(null, 'a', 2026, 11)).toEqual({ bill: [], receipt: [] });
+  });
+  it('ชื่อไฟล์ไม่มีตัวอักษรต้องห้าม และบอกเดือนเป็น พ.ศ.', () => {
+    expect(billFileName(m, f('1', 'receipt', 2026, 11))).toBe('ใบเสร็จค่าไฟ บ้านใบไม้ 3-46 พ.ย. 2569.pdf');
+    expect(billFileName(m, f('1', 'bill', null, null))).toBe('บิลค่าไฟ บ้านใบไม้ 3-46 เข้าเมล 2 ธ.ค. 69.pdf');
+  });
+  it('ย้อนหลัง: เดือนใหม่ก่อน มีไฟล์แต่ไม่มีแถวสถานะก็โชว์ ไฟล์ที่ไม่รู้เดือนแยกไว้', () => {
+    const v = billArchive([m, { ...m, id: 'b', site: 'อื่น' }], [{ meterId: 'a', periodYear: 2026, periodMonth: 10 }], [f('1', 'bill', 2026, 11), f('2', 'receipt', null, null)], { site: 'บ้านใบไม้', year: 2026 });
+    expect(v.months.map((x) => x.month)).toEqual([11, 10]);
+    expect(v.loose.map((x) => x.file.id)).toEqual(['2']);
   });
 });
