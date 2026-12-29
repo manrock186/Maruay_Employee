@@ -3,6 +3,9 @@ import { ClipboardList, FileText, Plus, Trash2, Check, Send, ChevronLeft, Chevro
 import { MONTH_NAMES, fmt, fmtMoney } from '../lib/payroll.js';
 import { FIELD_TYPES, COLUMN_TYPES, SOURCES, newKey, normalizeFields, isLedgerTable, answerProgress, isSubmitted, editedAfterSubmit, prevPeriod, nextPeriod, missingItems, periodLabel, LAST_DAY, formOffset, clampDueDay, formDuePeriod, formDueDate, dueRuleLabel, bigChanges, CHANGE_WARN_PCT } from '../lib/dataForms.js';
 import { FieldInput } from '../components/DataFormFields.jsx';
+import { BillPill, PaidButton, pillCls } from '../components/UtilityBills.jsx';
+import { cellBillState, bkkDate, meterName, billPeriodText, shortDate } from '../lib/utilityBills.js';
+import { utilityBills } from '../lib/utilityBillsDb.js';
 import { buildFromFeed, mergePatch, editedFromAuto, autoKeyLabel, ymLabel } from '../lib/propertyFeed.js';
 import { Modal, FormField, FormActions, EmptyState, PageHeader } from '../ui/index.jsx';
 
@@ -41,6 +44,32 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
     const d = formDuePeriod(form); setYear(d.year); setMonth(d.month);
     setFormId(form.id);
   }, [form, formId]);
+  // สถานะจ่ายของบิลน้ำ-ไฟ (คนละตารางกับยอดในฟอร์ม) — ฟอร์มที่ไม่มีมิเตอร์ผูกไว้จะไม่โชว์อะไร · อ่านอย่างเดียว ไม่แตะ answers
+  const [bills, setBills] = useState({ key: '', meters: [], bills: [] });
+  const [billReload, setBillReload] = useState(0);
+  const [billOpen, setBillOpen] = useState(null); // { rowKey, month }
+  const billsKey = form && hasLedger ? `${form.id}@${year}` : '';
+  useEffect(() => {
+    if (!billsKey) return;
+    let cancelled = false;
+    (async () => {
+      const r = await utilityBills.listYear(year);
+      if (cancelled || !r) return;
+      const meters = r.meters.filter((m) => m.formId === form.id);
+      const ids = new Set(meters.map((m) => m.id));
+      setBills({ key: billsKey, meters, bills: r.bills.filter((b) => ids.has(b.meterId)) });
+    })();
+    return () => { cancelled = true; };
+  }, [billsKey, billReload]);
+  const hasMeters = bills.key === billsKey && bills.meters.length > 0;
+  const billAt = (rowKey, m, amount) => (hasMeters ? cellBillState(bills.meters, bills.bills, { rowKey, year, month: m, amount }) : null);
+  const billCell = (rowKey, m, amount) => {
+    const s = billAt(rowKey, m, amount);
+    if (!s) return null;
+    if (s.code === 'none') return <BillPill state={s} />;
+    return <button type="button" onClick={() => setBillOpen({ rowKey, month: m, amount })} className={`${pillCls(s.code)} hover:opacity-80`} title={s.age}>{s.text}</button>;
+  };
+  const openBill = billOpen && billAt(billOpen.rowKey, billOpen.month, billOpen.amount);
   // งวดที่ต้องส่งตอนนี้ของฟอร์ม + สถานะ — ใช้แถบเตือนด้านบน (เห็นได้แม้กำลังเปิดดูงวดอื่น)
   const duePeriod = form ? formDuePeriod(form, now) : initialDue;
   const viewingDue = duePeriod.year === year && duePeriod.month === month;
@@ -269,8 +298,9 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
             )}
             {fields.map((f) => (
               <FieldInput key={f.key} field={f} value={answers[f.key]} prevValue={prevSub?.answers?.[f.key]} onChange={(v) => setAnswer(f.key, v)} disabled={saving}
-                period={{ year, month }} ledgerView={ledgerView} yearAnswers={isLedgerTable(f) ? yearAnswersFor(f.key) : undefined} yearStatus={yearStatus} onPickMonth={(m) => changePeriod({ year, month: m })} onChangeMonth={(m, v) => setMonthAnswer(m, f.key, v)} />
+                period={{ year, month }} ledgerView={ledgerView} yearAnswers={isLedgerTable(f) ? yearAnswersFor(f.key) : undefined} yearStatus={yearStatus} onPickMonth={(m) => changePeriod({ year, month: m })} onChangeMonth={(m, v) => setMonthAnswer(m, f.key, v)} cellExtra={isLedgerTable(f) && hasMeters ? billCell : undefined} />
             ))}
+            {hasMeters && <p className="text-xs text-stone-500">ป้ายใต้ยอดเงิน = สถานะจ่ายของบิลนั้น กดที่ป้ายเพื่อดูวันครบกำหนดหรือบันทึกว่าจ่ายแล้ว (ไม่เปลี่ยนยอดที่กรอก) · "รอเช็ก" = เลยวันครบกำหนดแล้ว แต่ยังไม่มีใครเช็กซ้ำ</p>}
             <FormField label="หมายเหตุถึงผู้คิดคอม">
               <textarea rows={2} value={note} onChange={(e) => { setNote(e.target.value); setDirty(true); }} disabled={saving} className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm resize-y" placeholder="ถ้ามี" />
             </FormField>
@@ -278,6 +308,20 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
           </div>
         )}
       </div>
+      {openBill && (
+        <Modal title={`${openBill.meter.site} · ${meterName(openBill.meter)}`} onClose={() => setBillOpen(null)}>
+          <div className="space-y-3">
+            <BillPill state={openBill} />
+            <div className="text-sm text-stone-600 space-y-1">
+              <p>{openBill.bill ? billPeriodText(openBill.bill) : `บิล ${MONTH_NAMES[billOpen.month - 1]} ${year + 543}`}{openBill.bill?.amount != null ? ` · ${fmtMoney(openBill.bill.amount)} บาท` : ''}{Number(openBill.bill?.lateFee) > 0 ? ` · ค่าปรับ ${fmtMoney(openBill.bill.lateFee)} บาท` : ''}</p>
+              {openBill.bill?.dueDate && <p>ครบกำหนด {shortDate(openBill.bill.dueDate, bkkDate())}</p>}
+              <p>{openBill.age || 'ยังไม่มีใครเช็กบิลใบนี้'}</p>
+              {openBill.bill?.note && <p>{openBill.bill.note}</p>}
+            </div>
+            <PaidButton meterId={openBill.meter.id} year={year} month={billOpen.month} bill={openBill.bill} onChanged={() => setBillReload((n) => n + 1)} />
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

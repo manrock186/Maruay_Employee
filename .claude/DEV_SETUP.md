@@ -26,7 +26,7 @@ npm run build    # ยืนยันแล้วว่า build ผ่าน �
 ```
 มี `.env.local` + `.env.example` แล้ว, เพิ่ม `.gitignore` แล้ว (repo เดิมไม่มี)
 
-## Database schema (public, 29 tables, เปิด RLS ทุกตาราง)
+## Database schema (public, 31 tables, เปิด RLS ทุกตาราง)
 - **Core:** businesses, zones, positions, employees, user_profiles
 - **Payroll:** payrolls, payroll_items, salary_changes, commission_pools, room_rent_pools, advance_pools, recurring_task_pools, recurring_task_pay, public_holidays
 - **Form reminders:** data_forms.due_day/remind · data_form_submissions.missing · notifications.user_id/resolved_at · pg_cron `form-reminders-daily` → run_form_reminders() · trigger clear_form_reminders
@@ -34,6 +34,7 @@ npm run build    # ยืนยันแล้วว่า build ผ่าน �
 - **Commission pool 2:** commission_pool2_config (id=1: sections/rates + form_id ของฟอร์มผู้เช่า) · commission_pool2 (ต่องวด: inputs ยอดใส่เอง, bonuses, results snapshot `source: app|excel`) — ดู lib/pool2.js, pages/Pool2Page.jsx · หน้าคอมดึงยอดรายคนไปลงช่องคอม 2 ของธุรกิจหลัก
 - **Commission settings:** commission_settings (ต่อธุรกิจ: utility = รายการสาธารณูปโภครายจ่าย/รายรับ/วิธีหัก — ดู lib/utility.js)
 - **Data forms:** data_forms, data_form_submissions (แบบฟอร์มข้อมูลประจำเดือนที่ผู้จัดการกรอก → ประกอบคิดคอม)
+- **Utility bill status:** utility_meters (มิเตอร์ → ธุรกิจ + form_id/row_key ของช่องในฟอร์ม) · utility_bills (มิเตอร์ × เดือนบิล: ยอด กำหนดจ่าย สถานะ วันที่เช็ก) — แยกจากยอดที่ใช้คิดคอม · เขียนจากหน้าเว็บผ่าน RPC set_utility_bill_paid เท่านั้น · ดู lib/utilityBills.js
 - **Order:** display_order (ลำดับพนักงาน/โซน/แผนก)
 - **Ops:** contractors, contractor_visits, expense_requests, app_settings
 - **Employee documents:** employee_documents (เอกสารแรงงานต่างชาติ 1 แถว/เอกสาร — ดู lib/employeeDocs.js · trigger เขียนกลับช่อง passport_*/work_permit_* ใน employees ห้ามเขียนช่องเหล่านั้นตรง)

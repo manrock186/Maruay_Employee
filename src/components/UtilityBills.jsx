@@ -1,0 +1,136 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Receipt, CheckCircle2, Zap, Droplets } from 'lucide-react';
+import { fmtMoney } from '../lib/payroll.js';
+import { bkkDate, billKey, billPeriodText, billTotal, groupBills, meterName, shortDate } from '../lib/utilityBills.js';
+import { utilityBills } from '../lib/utilityBillsDb.js';
+
+// ============ สถานะจ่ายบิลน้ำ-ไฟ: การ์ดในหน้าภาพรวม + ป้าย/ปุ่มที่ใช้ร่วมกับตาราง "ส่งข้อมูล" ============
+const PILL = {
+  over:    'text-white bg-rose-700 border-rose-700',
+  check:   'text-violet-800 bg-violet-50 border-violet-200',
+  soon:    'text-orange-800 bg-orange-50 border-orange-200',
+  later:   'text-stone-600 bg-stone-100 border-stone-200',
+  paid:    'text-green-800 bg-green-50 border-green-200',
+  none:    'text-stone-500 bg-white border-stone-300 border-dashed',
+  unknown: 'text-violet-800 bg-violet-50 border-violet-200',
+};
+const HEAD = ['bg-rose-50', 'bg-violet-50', 'bg-orange-50', 'bg-stone-50', 'bg-green-50'];
+const pillCls = (code) => `inline-block text-xs font-semibold leading-tight px-2 py-0.5 rounded-full border whitespace-nowrap ${PILL[code] || PILL.none}`;
+function BillPill({ state }) { return <span className={pillCls(state.code)}>{state.text}</span>; }
+
+// ปุ่ม "จ่ายแล้ว" → เลือกวันที่จ่าย → ยืนยัน · รายการที่คนกดเองยกเลิกได้ · รายการที่ใบเสร็จ/เว็บยืนยันแล้วไม่มีปุ่ม
+function PaidButton({ meterId, year, month, bill, onChanged }) {
+  const today = bkkDate();
+  const [open, setOpen] = useState(false);
+  const [date, setDate] = useState(today);
+  const [busy, setBusy] = useState(false);
+  const run = async (paid) => {
+    setBusy(true);
+    const ok = await utilityBills.setPaid(meterId, year, month, paid, paid ? date : null);
+    setBusy(false);
+    if (ok) { setOpen(false); onChanged?.(`${meterId}@${year}-${month}`, paid, date); }
+  };
+  const btn = 'min-h-[40px] px-3 rounded-lg border text-sm font-medium whitespace-nowrap disabled:opacity-50';
+  if (bill?.status === 'paid') return bill.checkedSource === 'manual' && bill.undo
+    ? <button type="button" disabled={busy} onClick={() => run(false)} className={`${btn} bg-white border-stone-300 text-stone-700 hover:bg-stone-50`}>ยกเลิก</button> : null;
+  if (!open) return <button type="button" onClick={() => { setDate(today); setOpen(true); }} className={`${btn} bg-white border-stone-300 text-stone-800 hover:bg-stone-50`}>จ่ายแล้ว</button>;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <label className="text-xs text-stone-500 flex items-center gap-2">จ่ายวันที่
+        <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className="min-h-[40px] px-2 rounded-lg border border-stone-300 bg-white text-sm text-stone-800" />
+      </label>
+      <button type="button" disabled={busy || !date || date > today} onClick={() => run(true)} className={`${btn} bg-emerald-900 border-emerald-900 text-white`}>{busy ? 'กำลังบันทึก…' : 'ยืนยัน'}</button>
+      <button type="button" disabled={busy} onClick={() => setOpen(false)} className={`${btn} bg-white border-stone-300 text-stone-700`}>ไม่ใช่</button>
+    </div>
+  );
+}
+
+function UtilityBillsCard() {
+  const [data, setData] = useState(undefined); // undefined = กำลังโหลด · null = อ่านไม่ได้
+  const [justPaid, setJustPaid] = useState(() => new Set());
+  const [paidCache, setPaidCache] = useState({}); // บิลเดือนเก่าที่เพิ่งกดจ่าย จะไม่อยู่ในผลโหลดรอบใหม่ → เก็บไว้ให้ยกเลิกได้
+  const [reload, setReload] = useState(0);
+  const today = bkkDate();
+  const [year, month] = today.split('-').map(Number);
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => { const r = await utilityBills.listOpen(year, month); if (!cancelled) setData((old) => r || old || null); };
+    load();
+    const onVis = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { cancelled = true; document.removeEventListener('visibilitychange', onVis); };
+  }, [year, month, reload]);
+
+  const view = useMemo(() => {
+    if (!data) return null;
+    const seen = new Set(data.bills.map(billKey));
+    const extra = Object.entries(paidCache).filter(([k]) => justPaid.has(k) && !seen.has(k)).map(([, b]) => b);
+    return groupBills(data.meters, [...data.bills, ...extra], { today, justPaid });
+  }, [data, paidCache, justPaid, today]);
+
+  if (!view || !data.meters.length) return null; // ไม่มีมิเตอร์ที่ดูแล หรือยังไม่เปิดใช้ → ไม่โชว์การ์ด
+  const changed = (bill) => (key, paid, date) => {
+    setJustPaid((s) => { const n = new Set(s); if (paid) n.add(key); else n.delete(key); return n; });
+    if (paid) setPaidCache((c) => ({ ...c, [key]: { ...bill, status: 'paid', paidDate: date, checkedSource: 'manual', checkedAt: new Date().toISOString(), undo: {} } }));
+    setReload((n) => n + 1);
+  };
+  const { counts } = view;
+  const tiles = [['เลยกำหนด', counts.over, 'text-rose-700'], ['รอเช็กสถานะ', counts.check, 'text-violet-700'], ['ครบใน 7 วัน', counts.soon, 'text-orange-700']];
+  return (
+    <section className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+      <div className="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between gap-2">
+        <h2 className="font-semibold flex items-center gap-2 text-stone-800"><Receipt className="w-5 h-5" />บิลน้ำไฟที่ยังไม่จ่าย</h2>
+        <span className="text-sm text-stone-500 whitespace-nowrap">{view.sites.length + view.clear.length} แห่ง</span>
+      </div>
+      <div className="grid grid-cols-3 divide-x divide-stone-100">
+        {tiles.map(([label, c, cls]) => (
+          <div key={label} className="px-3 md:px-5 py-3">
+            <div className="text-xs text-stone-500">{label}</div>
+            <div className={`text-xl md:text-2xl font-bold ${c.n ? cls : 'text-stone-400'}`}>{c.n} ใบ</div>
+            <div className="text-xs text-stone-500 tabular-nums">{fmtMoney(c.total)} บาท</div>
+          </div>
+        ))}
+      </div>
+      {view.sites.length > 0 ? (
+        <div className="px-4 pt-4 border-t border-stone-100 md:columns-2 gap-4">
+          {view.sites.map((s) => (
+            <div key={s.site} className="break-inside-avoid mb-4 rounded-xl border border-stone-200 overflow-hidden">
+              <div className={`px-4 py-2.5 flex items-center justify-between gap-2 ${HEAD[s.rank] || HEAD[3]}`}>
+                <h3 className="font-semibold text-stone-800 min-w-0">{s.site}</h3>
+                <span className="font-bold tabular-nums whitespace-nowrap">{s.unpaid ? fmtMoney(s.total) : 'จ่ายครบ'}</span>
+              </div>
+              {s.rows.map(({ bill, meter, state }) => {
+                const Icon = meter.kind === 'water' ? Droplets : Zap;
+                return (
+                  <div key={billKey(bill)} className="px-4 py-3 border-t border-stone-100">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="font-medium text-stone-800"><Icon className={`w-4 h-4 inline -mt-0.5 mr-1 ${meter.kind === 'water' ? 'text-sky-600' : 'text-yellow-600'}`} />{meterName(meter)}</span>
+                      <span className="font-bold tabular-nums whitespace-nowrap">{bill.amount == null ? 'ไม่ทราบยอด' : fmtMoney(billTotal(bill))}</span>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+                      <div className="min-w-0 text-xs text-stone-500 leading-relaxed">
+                        <BillPill state={state} />
+                        <div className="mt-1">{billPeriodText(bill)}{bill.dueDate ? ` · กำหนด ${shortDate(bill.dueDate, today)}` : ''}{Number(bill.lateFee) > 0 ? ` · รวมค่าปรับ ${fmtMoney(bill.lateFee)}` : ''}</div>
+                        <div>{state.age}</div>
+                      </div>
+                      <PaidButton meterId={meter.id} year={bill.periodYear} month={bill.periodMonth} bill={bill} onChanged={changed(bill)} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="px-5 py-7 border-t border-stone-100 text-center text-sm text-stone-600"><CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-green-600" />ไม่มีบิลค้างตามที่เช็กไว้ล่าสุด</div>
+      )}
+      <div className="px-5 py-3 border-t border-stone-100 text-xs text-stone-500 space-y-0.5">
+        {view.sites.length > 0 && view.clear.length > 0 && <div>ไม่มีบิลค้างตามที่เช็กไว้: {view.clear.join(', ')}</div>}
+        {view.waiting > 0 && <div>ยังไม่มีบิลของเดือนนี้ {view.waiting} มิเตอร์</div>}
+        {counts.check.n > 0 && <div>รอเช็ก = เลยวันครบกำหนดแล้ว แต่ยังไม่มีใครเช็กซ้ำว่าจ่ายหรือยัง</div>}
+      </div>
+    </section>
+  );
+}
+
+export { UtilityBillsCard, PaidButton, BillPill, pillCls };
