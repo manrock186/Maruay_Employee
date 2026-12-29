@@ -27,9 +27,9 @@ const utilityMail = {
   settings: async () => {
     const [config, recipients, meters, forwards] = await Promise.all([
       one(supabase.from('utility_mail_config').select('script_url, forward_on').eq('id', 1).maybeSingle(), 'utility mail config'),
-      one(supabase.from('utility_bill_recipients').select('id, site, name, email, active').order('created_at'), 'utility recipients'),
+      one(supabase.from('utility_bill_recipients').select('id, site, name, email, active, receipts').order('created_at'), 'utility recipients'),
       one(supabase.from('utility_meters').select('site, sort_order').eq('active', true).order('sort_order'), 'utility meters'),
-      one(supabase.from('utility_bill_forwards').select('id, site, name, email, status, error, created_at, sent_at, utility_meters(kind, label)').order('created_at', { ascending: false }).limit(20), 'utility forwards'),
+      one(supabase.from('utility_bill_forwards').select('id, site, name, email, status, error, created_at, sent_at, utility_meters(kind, label), utility_mails(kind)').order('created_at', { ascending: false }).limit(20), 'utility forwards'),
     ]);
     if (!config || !recipients || !meters) return null;
     return { config: fromDB(config), recipients: fromDB(recipients), forwards: fromDB(forwards || []), sites: [...new Set([...meters.map((m) => m.site), ...recipients.map((r) => r.site)])] };

@@ -21,7 +21,7 @@ function Switch({ on, onChange, label, disabled }) {
 }
 
 function RecipientForm({ site, old, others, onSaved, onCancel }) {
-  const [f, setF] = useState({ name: old?.name || '', email: old?.email || '', again: '' });
+  const [f, setF] = useState({ name: old?.name || '', email: old?.email || '', again: '', receipts: old?.receipts || false });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -31,7 +31,7 @@ function RecipientForm({ site, old, others, onSaved, onCancel }) {
     const bad = recipientError(f, old, others);
     setErr(bad);
     if (bad) return;
-    const row = { name: f.name.trim(), email: cleanEmail(f.email) };
+    const row = { name: f.name.trim(), email: cleanEmail(f.email), receipts: f.receipts };
     run(() => (old ? utilityMail.setRecipient(old.id, row) : utilityMail.addRecipient({ site, ...row })));
   };
   return (
@@ -39,6 +39,9 @@ function RecipientForm({ site, old, others, onSaved, onCancel }) {
       <label className="sm:col-span-2 text-sm text-stone-600">ชื่อ<input value={f.name} onChange={set('name')} autoComplete="off" className={input} /></label>
       <label className="text-sm text-stone-600">อีเมล<input type="email" value={f.email} onChange={set('email')} autoComplete="off" className={input} /></label>
       <label className="text-sm text-stone-600">พิมพ์อีเมลอีกครั้ง<input type="email" value={f.again} onChange={set('again')} onPaste={(e) => e.preventDefault()} autoComplete="off" className={input} /></label>
+      <label className="sm:col-span-2 min-h-[44px] flex items-center gap-3 text-sm text-stone-700">
+        <input type="checkbox" checked={f.receipts} onChange={(e) => setF((x) => ({ ...x, receipts: e.target.checked }))} className="w-5 h-5 accent-emerald-700" />รับใบเสร็จด้วย (ปกติส่งแต่บิล)
+      </label>
       <p role="alert" className={`sm:col-span-2 text-sm ${err ? 'text-rose-800 font-medium' : 'text-stone-500'}`}>{err || 'ตรวจตัวสะกดให้ดี บิลใหม่ของที่นี่จะส่งไปที่อีเมลนี้โดยอัตโนมัติ'}</p>
       <div className="sm:col-span-2 flex flex-wrap gap-2">
         <button disabled={busy} className={main}>{busy ? 'กำลังบันทึก…' : 'บันทึก'}</button>
@@ -71,7 +74,7 @@ function UtilityMailSettings() {
         </div>
         <Switch on={config.forwardOn} disabled={busy || (!config.scriptUrl && !config.forwardOn)} label="เปิดหรือปิดการส่งต่อทั้งหมด" onChange={() => act(utilityMail.setConfig({ forwardOn: !config.forwardOn }))} />
       </div>
-      <p className="text-sm text-stone-500 mb-4">{!config.scriptUrl ? 'เปิดได้หลังเชื่อมกับเมลด้านล่าง' : config.forwardOn ? 'เปิดอยู่ บิลใหม่จะส่งให้คนที่เปิดไว้' : 'ปิดอยู่ ไม่มีบิลไหนถูกส่งต่อ'} · ส่งเฉพาะบิลที่เข้าเมลหลังเปิดหรือหลังเพิ่มผู้รับ ไม่ส่งใบเสร็จ</p>
+      <p className="text-sm text-stone-500 mb-4">{!config.scriptUrl ? 'เปิดได้หลังเชื่อมกับเมลด้านล่าง' : config.forwardOn ? 'เปิดอยู่ บิลใหม่จะส่งให้คนที่เปิดไว้' : 'ปิดอยู่ ไม่มีบิลไหนถูกส่งต่อ'} · ส่งเฉพาะที่เข้าเมลหลังเปิดหรือหลังเพิ่มผู้รับ ใบเสร็จส่งเฉพาะคนที่เลือกรับ</p>
 
       <div className={config.forwardOn ? '' : 'opacity-70'}>
         {sites.map((site) => {
@@ -82,8 +85,9 @@ function UtilityMailSettings() {
               <h4 className="font-semibold text-stone-800">{site}</h4>
               {list.length === 0 && <p className="text-sm text-stone-500">ยังไม่มีผู้รับ บิลของที่นี่ไม่ถูกส่งต่อ</p>}
               {list.map((r) => (edit?.id === r.id ? form(r) : (
-                <div key={r.id} className="flex items-center gap-2">
-                  <div className="flex-1 min-w-0 text-sm"><span className="font-medium text-stone-800">{r.name}</span><span className="block text-stone-500 break-all">{r.email}{r.active ? '' : ' (ปิดอยู่)'}</span></div>
+                <div key={r.id} className="flex items-center gap-2 py-1">
+                  <div className="flex-1 min-w-0 text-sm"><span className="font-medium text-stone-800">{r.name}</span><span className="block text-stone-500 break-all">{r.email}</span>
+                    <span className="block text-xs text-stone-500">{r.active ? (r.receipts ? 'รับบิลและใบเสร็จ' : 'รับบิล') : 'ปิดอยู่'}</span></div>
                   <button type="button" onClick={() => setEdit({ site, id: r.id })} className={link}>แก้</button>
                   <Switch on={r.active} disabled={busy} label={`ส่งบิล ${site} ให้ ${r.name}`} onChange={() => act(utilityMail.setRecipient(r.id, { active: !r.active }))} />
                 </div>
@@ -98,7 +102,7 @@ function UtilityMailSettings() {
         <h4 className="font-semibold text-stone-800">ประวัติการส่ง</h4>
         {forwards.length === 0 ? <p className="text-sm text-stone-500 mt-1">ยังไม่เคยส่ง</p> : forwards.map((f) => (
           <div key={f.id} className="py-2 border-t border-stone-100 first:border-0 flex items-center gap-3 text-sm">
-            <div className="flex-1 min-w-0"><span className="text-stone-800">{f.site} {f.utilityMeters ? meterName(f.utilityMeters) : ''} ถึง {f.name}</span>
+            <div className="flex-1 min-w-0"><span className="text-stone-800">{f.utilityMails?.kind === 'receipt' ? 'ใบเสร็จ ' : 'บิล '}{f.site} {f.utilityMeters ? meterName(f.utilityMeters) : ''} ถึง {f.name}</span>
               <span className="block text-xs text-stone-500 break-all">{timeText(f.sentAt || f.createdAt)} · {f.email}{f.error ? ` · ${f.error}` : ''}</span></div>
             <span className={`text-xs font-semibold whitespace-nowrap ${f.status === 'sent' ? 'text-green-800' : ['failed', 'unsure'].includes(f.status) ? 'text-rose-800' : 'text-stone-600'}`}>{FORWARD_STATE[f.status]}</span>
             {['failed', 'unsure'].includes(f.status) && <button type="button" disabled={busy} onClick={() => act(utilityMail.resend(f.id))} className={link}>ส่งใหม่</button>}
