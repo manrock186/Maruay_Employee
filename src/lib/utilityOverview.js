@@ -1,5 +1,6 @@
 // ============ หน้า "บิลน้ำไฟ" (ทุกที่รวมกัน) — logic ล้วน ============
 // 1 แถว = มิเตอร์ × เดือนบิล · เดือนที่มีแต่ไฟล์ (ไม่มีแถวใน utility_bills) = bill: null ไม่นับเป็นบิลและไม่เข้ายอดรวม
+// บิลยังไม่มา = waiting: true (bill: null) เฉพาะเดือนนี้กับเดือนก่อน · ไม่นับเป็นบิล ไม่เข้ายอดรวม ไม่ขึ้นในตัวกรองยังไม่จ่าย/จ่ายแล้ว
 import { bkkDate, billKey, billState, billTotal, filesFor } from './utilityBills.js';
 
 const money = (n) => Math.round(n * 100) / 100;
@@ -24,7 +25,7 @@ function orderMeters(meters) {
 
 // filter: year/month (0 = ทั้งหมด) · site ('' = ทุกที่) · status 'all' | 'unpaid' | 'paid'
 // keep: Set ของ billKey ที่เพิ่งกดจ่ายในหน้านี้ → ยังโชว์ในตัวกรอง "ยังไม่จ่าย" ให้กดยกเลิกได้
-// → { sites, years, totals: { all, unpaid, paid }, months: [{ key, year, month, sites: [{ site, rows, sum }], sum, unpaid }], loose, waiting }
+// → { sites, years, totals: { all, unpaid, paid }, months: [{ key, year, month, sites: [{ site, rows, sum }], sum, unpaid, waiting }], loose }
 // totals ไม่ขึ้นกับ status (ใช้เป็นปุ่มเลือกสถานะ) · months คือรายการที่โชว์จริง เดือนใหม่ก่อน
 function billOverview(meters, bills, files, { year = 0, month = 0, site = '', status = 'all', keep = new Set(), today = bkkDate() } = {}) {
   const { sites, list } = orderMeters(meters);
@@ -34,7 +35,16 @@ function billOverview(meters, bills, files, { year = 0, month = 0, site = '', st
   const dated = (files || []).filter((f) => known.has(f.meterId) && f.periodMonth);
   const loose = (files || []).filter((f) => known.has(f.meterId) && !f.periodMonth);
   const looseYear = (f) => Number(bkkDate(f.receivedAt).slice(0, 4));
-  const periods = [...new Set([...billOf.values(), ...dated].map((x) => x.periodYear * 100 + x.periodMonth))].sort((a, b) => b - a);
+  const periodOf = (x) => x.periodYear * 100 + x.periodMonth;
+  const [ty, tm] = today.split('-').map(Number);
+  const cur = ty * 100 + tm;
+  const prev = tm === 1 ? (ty - 1) * 100 + 12 : cur - 1;
+  // เดือนก่อน: บอกว่ายังไม่มาเฉพาะมิเตอร์ที่แอปติดตามอยู่แล้วในเดือนนั้น (เพิ่มมิเตอร์ทีหลัง = ไม่รู้ว่าบิลเก่ามาหรือยัง)
+  const firstOf = new Map();
+  billOf.forEach((b) => { const p = periodOf(b); if (!(firstOf.get(b.meterId) <= p)) firstOf.set(b.meterId, p); });
+  const addedIn = (m) => (m.createdAt ? Number(bkkDate(m.createdAt).slice(0, 7).replace('-', '')) : Infinity);
+  const isDue = (m, p) => p === cur || (p === prev && (firstOf.get(m.id) < p || addedIn(m) <= p));
+  const periods = [...new Set([...[...billOf.values(), ...dated].map(periodOf), ...(list.length ? [cur] : [])])].sort((a, b) => b - a);
   const years = [...new Set([...periods.map((p) => Math.floor(p / 100)), ...loose.map(looseYear)])].sort((a, b) => b - a);
 
   const groups = periods.map((p) => ({ y: Math.floor(p / 100), m: p % 100 }))
@@ -43,8 +53,10 @@ function billOverview(meters, bills, files, { year = 0, month = 0, site = '', st
       y, m,
       rows: mine.map((meter) => {
         const bill = billOf.get(billKey({ meterId: meter.id, periodYear: y, periodMonth: m })) || null;
-        return { meter, bill, files: filesFor(dated, meter.id, y, m), state: bill && billState(bill, today) };
-      }).filter((r) => r.bill || r.files.bill.length || r.files.receipt.length),
+        const own = filesFor(dated, meter.id, y, m);
+        const hasFile = own.bill.length + own.receipt.length > 0;
+        return { meter, bill, files: own, state: bill && billState(bill, today), waiting: !bill && !hasFile && isDue(meter, y * 100 + m), hasFile };
+      }).filter((r) => r.bill || r.hasFile || r.waiting),
     }));
   const all = groups.flatMap((g) => g.rows);
   const show = status === 'unpaid' ? (r) => isUnpaid(r) || (!!r.bill && keep.has(billKey(r.bill))) : status === 'paid' ? isPaid : () => true;
@@ -54,17 +66,13 @@ function billOverview(meters, bills, files, { year = 0, month = 0, site = '', st
     return {
       key: `${y}-${m}`, year: y, month: m,
       sites: sites.map((s) => { const own = shown.filter((r) => r.meter.site === s); return { site: s, rows: own, sum: sumBills(own) }; }).filter((x) => x.rows.length),
-      sum: sumBills(shown), unpaid: sumBills(shown.filter(isUnpaid)),
+      sum: sumBills(shown), unpaid: sumBills(shown.filter(isUnpaid)), waiting: shown.filter((r) => r.waiting).length,
     };
   }).filter((g) => g.sites.length);
 
-  // มิเตอร์ที่ยังไม่มีบิลของเดือนปัจจุบัน (ยอดรวมของเดือนนี้จึงยังไม่ครบ)
-  const [ty, tm] = today.split('-').map(Number);
-  const waiting = status === 'all' && (!year || year === ty) && (!month || month === tm)
-    ? mine.filter((meter) => !billOf.has(billKey({ meterId: meter.id, periodYear: ty, periodMonth: tm }))) : [];
   const byId = new Map(mine.map((x) => [x.id, x]));
   return {
-    sites, years, months, waiting,
+    sites, years, months,
     totals: { all: sumBills(all), unpaid: sumBills(all.filter(isUnpaid)), paid: sumBills(all.filter(isPaid)) },
     loose: status === 'all' && !month ? loose.filter((f) => byId.has(f.meterId) && (!year || looseYear(f) === year)).map((file) => ({ meter: byId.get(file.meterId), file })) : [],
   };

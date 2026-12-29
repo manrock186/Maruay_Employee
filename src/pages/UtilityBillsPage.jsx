@@ -15,7 +15,7 @@ const OPEN_ALL_UNDER = 40; // รายการไม่เกินนี้ =
 const COLS = [17, 15.5, 11.5, 16, 8, 7.5, 16, 8.5]; // กว้างคงที่ทุกเดือน ให้คอลัมน์ตรงกัน · 4 ช่องแรกรวม 60 = ที่ที่แถบเลือกวันจ่ายเริ่มทับ (PaidButton inRow)
 const NO_FILTER = { year: 0, month: 0, site: '', status: 'all' };
 const TILES = [['all', 'ทั้งหมด', 'text-stone-900'], ['unpaid', 'ยังไม่จ่าย', 'text-rose-700'], ['paid', 'จ่ายแล้ว', 'text-green-800']];
-const pillText = (row) => (!row.bill ? 'มีแต่ไฟล์ ไม่มียอด' : row.bill.status === 'paid' ? 'จ่ายแล้ว' : row.state.text);
+const pillText = (row) => (row.waiting ? 'บิลยังไม่มา' : !row.bill ? 'มีแต่ไฟล์ ไม่มียอด' : row.bill.status === 'paid' ? 'จ่ายแล้ว' : row.state.text);
 const pillCode = (row) => (row.bill ? row.state.code : 'none');
 
 function MeterLabel({ meter }) {
@@ -27,7 +27,7 @@ const LateFee = ({ bill }) => (Number(bill?.lateFee) > 0 ? <div className="text-
 const FileButtons = ({ row, short }) => [['โหลดบิล', row.files.bill], ['โหลดใบเสร็จ', row.files.receipt]]
   .flatMap(([label, fs]) => fs.map((f, i) => <FileButton key={f.id} meter={row.meter} file={f} short={short} label={i ? `${label} ${i + 1}` : label} />));
 
-function MonthSection({ group, open, onToggle, today, onChanged, waiting }) {
+function MonthSection({ group, open, onToggle, today, onChanged }) {
   const paidBtn = (row, inRow) => row.bill && <PaidButton inRow={inRow} meterId={row.meter.id} year={group.year} month={group.month} bill={row.bill} onChanged={onChanged} />;
   const rowKey = (row) => row.meter.id;
   return (
@@ -36,7 +36,7 @@ function MonthSection({ group, open, onToggle, today, onChanged, waiting }) {
         <ChevronDown className={`w-5 h-5 shrink-0 text-stone-500 transition-transform ${open ? '' : '-rotate-90'}`} />
         <span className="flex-1 min-w-0">
           <span className="block font-semibold text-stone-800">{MONTH_NAMES[group.month - 1]} {group.year + 543}</span>
-          <span className="block text-xs text-stone-500">{group.sum.n ? `${group.sum.n} ใบ` : 'มีแต่ไฟล์ ไม่มียอดในแอป'}{group.unpaid.n > 0 && <span className="text-rose-700 font-medium"> · ยังไม่จ่าย {group.unpaid.n} ใบ {fmtMoney(group.unpaid.total)}</span>}</span>
+          <span className="block text-xs text-stone-500">{group.sum.n ? `${group.sum.n} ใบ` : group.waiting ? 'ยังไม่มีบิล' : 'มีแต่ไฟล์ ไม่มียอดในแอป'}{group.unpaid.n > 0 && <span className="text-rose-700 font-medium"> · ยังไม่จ่าย {group.unpaid.n} ใบ {fmtMoney(group.unpaid.total)}</span>}{group.waiting > 0 && <> · <span className="whitespace-nowrap">ยังไม่มา {group.waiting}</span></>}</span>
         </span>
         <span className="font-bold tabular-nums whitespace-nowrap text-stone-900">{group.sum.n > 0 && fmtMoney(group.sum.total)}</span>
       </button>
@@ -59,13 +59,13 @@ function MonthSection({ group, open, onToggle, today, onChanged, waiting }) {
                   <tr key={rowKey(row)} className={`relative ${i ? 'border-t border-stone-100' : ''}`}>
                     {i === 0 && (
                       <th scope="rowgroup" rowSpan={s.rows.length} className="align-top text-left font-semibold text-stone-800 pl-5 pr-2 py-3">
-                        {s.site}{s.rows.length > 1 && <div className="font-normal text-xs text-stone-500 tabular-nums mt-0.5">รวม {fmtMoney(s.sum.total)}</div>}
+                        {s.site}{s.rows.length > 1 && s.sum.n > 0 && <div className="font-normal text-xs text-stone-500 tabular-nums mt-0.5">รวม {fmtMoney(s.sum.total)}</div>}
                       </th>
                     )}
                     <td className="px-2 py-2"><MeterLabel meter={row.meter} /></td>
                     <td className="px-2 pr-4 py-2 text-right"><Amount bill={row.bill} /><LateFee bill={row.bill} /></td>
                     <td className="px-2 py-2"><span className={pillCls(pillCode(row))} title={row.state?.age}>{pillText(row)}</span></td>
-                    <td className="px-2 py-2 whitespace-nowrap text-stone-700">{row.bill?.dueDate ? shortDate(row.bill.dueDate, today) : <span className="text-stone-400">ไม่ทราบ</span>}</td>
+                    <td className="px-2 py-2 whitespace-nowrap text-stone-700">{row.bill?.dueDate ? shortDate(row.bill.dueDate, today) : row.bill && <span className="text-stone-400">ไม่ทราบ</span>}</td>
                     <td className="px-2 py-2 whitespace-nowrap text-stone-700">{row.bill?.status === 'paid' ? (row.bill.paidDate ? shortDate(row.bill.paidDate, today) : <span className="text-stone-400">ไม่ทราบ</span>) : ''}</td>
                     <td className="px-2 py-2"><div className="flex flex-wrap gap-1.5"><FileButtons row={row} short /></div></td>
                     <td className="pl-2 pr-5 py-2"><div className="flex items-center justify-end min-h-[40px]">{paidBtn(row, true)}</div></td>
@@ -80,7 +80,7 @@ function MonthSection({ group, open, onToggle, today, onChanged, waiting }) {
               <div key={s.site} className="border-t border-stone-200">
                 <div className="px-4 py-2 bg-stone-50 flex items-baseline justify-between gap-3 text-sm">
                   <h3 className="font-semibold text-stone-800">{s.site}</h3>
-                  {s.rows.length > 1 && <span className="text-xs text-stone-500 tabular-nums whitespace-nowrap">รวม {fmtMoney(s.sum.total)}</span>}
+                  {s.rows.length > 1 && s.sum.n > 0 && <span className="text-xs text-stone-500 tabular-nums whitespace-nowrap">รวม {fmtMoney(s.sum.total)}</span>}
                 </div>
                 {s.rows.map((row) => {
                   const { bill } = row;
@@ -100,11 +100,6 @@ function MonthSection({ group, open, onToggle, today, onChanged, waiting }) {
               </div>
             ))}
           </div>
-          {waiting.length > 0 && (
-            <p className="px-4 md:px-5 py-3 border-t border-stone-200 text-xs text-stone-600 leading-relaxed">
-              <span className="font-medium">ยังไม่มีบิลเดือนนี้ {waiting.length} มิเตอร์:</span> {waiting.map((m) => `${m.site} ${meterName(m)}`).join(', ')}
-            </p>
-          )}
         </>
       )}
     </section>
@@ -141,7 +136,6 @@ function UtilityBillsPage() {
   const shown = view.months.reduce((n, g) => n + g.sum.n, 0);
   const isOpen = (g, i) => toggled[g.key] ?? (shown <= OPEN_ALL_UNDER || i < 2);
   const filtered = !!(filter.year || filter.month || filter.site);
-  const thisMonth = today.slice(0, 7).split('-').map(Number).join('-');
   const sel = 'min-h-[44px] w-full px-3 border border-stone-300 rounded-lg bg-white text-sm text-stone-800';
   return (
     <div className="h-full overflow-auto bg-stone-50/60">
@@ -177,7 +171,7 @@ function UtilityBillsPage() {
         </div>
 
         {view.months.map((g, i) => (
-          <MonthSection key={g.key} group={g} open={isOpen(g, i)} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !isOpen(g, i) }))} today={today} onChanged={onChanged} waiting={g.key === thisMonth ? view.waiting : []} />
+          <MonthSection key={g.key} group={g} open={isOpen(g, i)} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !isOpen(g, i) }))} today={today} onChanged={onChanged} />
         ))}
         {!view.months.length && (
           <div className="bg-white rounded-2xl border border-stone-200 px-5 py-10 text-center text-sm text-stone-600">
