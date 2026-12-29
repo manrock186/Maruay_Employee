@@ -1,6 +1,6 @@
 // supabase/functions/check-utility-mail/index.ts
 //
-// เช็กบิลน้ำ-ไฟจากเมลของเจ้าของ ผ่าน Google Apps Script (docs/utility_mail_script) แล้วส่งต่อบิลให้ผู้จัดการ
+// เช็กบิลน้ำ-ไฟจากเมลของเจ้าของ ผ่าน Google Apps Script (docs/utility_mail_script) แล้วส่งต่อบิล/ใบเสร็จตามรายชื่อผู้รับ
 //   start  แอป (เจ้าของล็อกอิน)      → เปิดรอบ ได้เลขรอบ แล้วเรียกสคริปต์
 //   kick   pg_cron (มีเลขรอบ)       → เรียกสคริปต์
 //   plan / want / mail / sent / done  สคริปต์เรียกกลับ ต้องมีเลขรอบที่ยังไม่หมดอายุ (6 นาที)
@@ -104,9 +104,10 @@ Deno.serve(async (req) => {
       if (!r) return json({ ok: false }, 401);
       // deno-lint-ignore no-explicit-any
       return json({ ok: true, send: r.send.map((f: any) => {
-        const what = `บิล${f.kind === 'water' ? 'ค่าน้ำ' : 'ค่าไฟ'} ${f.site}${f.label ? ` ${f.label}` : ''}`;
+        const receipt = f.mail === 'receipt';
+        const what = `${receipt ? 'ใบเสร็จ' : 'บิล'}${f.kind === 'water' ? 'ค่าน้ำ' : 'ค่าไฟ'} ${f.site}${f.label ? ` ${f.label}` : ''}`;
         const when = f.month ? ` เดือน ${MONTHS[f.month - 1]} ${f.year + 543}` : '';
-        const money = f.amount != null && f.due ? `\nยอด ${baht(f.amount)} บาท ครบกำหนด ${thaiDate(f.due)}` : '';
+        const money = f.amount == null ? '' : receipt ? (f.paid ? `\nจ่ายแล้ว ${baht(f.amount)} บาท เมื่อ ${thaiDate(f.paid)}` : '') : f.due ? `\nยอด ${baht(f.amount)} บาท ครบกำหนด ${thaiDate(f.due)}` : '';
         return { fid: f.fid, to: f.to, subject: `${what}${when}`, body: `ส่ง${what}${when} ตามไฟล์แนบ${money}\n\nอีเมลนี้ส่งอัตโนมัติจากแอปพนักงานมารวย` };
       }) });
     }
