@@ -6,12 +6,23 @@ import { supabase, fromDB } from '../supabase.js';
 // อ่านไม่ได้ (เช่น ยังไม่ได้สร้างตาราง) = คืน null แล้วหน้าจอซ่อนส่วนนี้ — ส่วนอื่นของหน้าใช้งานได้ปกติ
 
 const FILE_COLS = 'id, meter_id, kind, period_year, period_month, received_at, path';
-const readAll = async (billQuery, fileQuery) => {
-  const [m, b, f] = await Promise.all([supabase.from('utility_meters').select('*').order('sort_order'), billQuery, fileQuery]);
+const pack = (m, b, f) => {
   const err = m.error || b.error;
   if (err) { console.error('utility bills load error:', err); return null; }
   if (f.error) console.error('utility files load error:', f.error); // ไม่มีตารางไฟล์ = แค่ไม่มีปุ่มโหลด
   return { meters: fromDB(m.data || []), bills: fromDB(b.data || []), files: f.error ? null : fromDB(f.data || []) };
+};
+
+const readAll = async (billQuery, fileQuery) => pack(...await Promise.all([supabase.from('utility_meters').select('*').order('sort_order'), billQuery, fileQuery]));
+// อ่านทั้งตารางทีละ 1000 แถว (เพดานต่อครั้งของ Supabase)
+const readPages = async (query, size = 1000) => {
+  const rows = [];
+  for (;;) {
+    const { data, error } = await query().order('id').range(rows.length, rows.length + size - 1);
+    if (error) return { data: null, error };
+    rows.push(...data);
+    if (data.length < size) return { data: rows, error: null };
+  }
 };
 
 const recentFiles = () => supabase.from('utility_bill_files').select(FILE_COLS).order('received_at', { ascending: false }).limit(1000);
@@ -19,6 +30,15 @@ const recentFiles = () => supabase.from('utility_bill_files').select(FILE_COLS).
 const utilityBills = {
   // หน้าภาพรวม: บิลที่ยังไม่จ่ายทุกเดือน + บิลของเดือนปัจจุบัน
   listOpen: (year, month) => readAll(supabase.from('utility_bills').select('*').or(`status.eq.unpaid,and(period_year.eq.${Number(year)},period_month.eq.${Number(month)})`), recentFiles()),
+  // หน้า "บิลน้ำไฟ": ทุกบิลทุกปีที่เห็นได้
+  listAll: async () => {
+    const [m, b, f] = await Promise.all([
+      supabase.from('utility_meters').select('*').order('sort_order'),
+      readPages(() => supabase.from('utility_bills').select('*')),
+      readPages(() => supabase.from('utility_bill_files').select(FILE_COLS)),
+    ]);
+    return pack(m, b, f);
+  },
   // หน้าส่งข้อมูล: ทุกบิลของปี (จำกัดมิเตอร์ของฟอร์มที่ฝั่งหน้าจอ)
   listYear: (year) => readAll(supabase.from('utility_bills').select('*').eq('period_year', year), recentFiles()),
   // โหลดไฟล์ PDF: ลิงก์ชั่วคราว 60 วินาที · ใครโหลดอะไรได้ ฐานข้อมูลตรวจซ้ำตอนขอลิงก์

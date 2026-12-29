@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Users, Building2, Settings, LogOut, X, Home, Shield, Eye, Network, User, KeyRound, Crown, Award, Clock, Wallet, Banknote, Percent, Sparkles, ClipboardList, FileText, ChevronDown, Calculator, Layers } from 'lucide-react';
+import { Users, Building2, Settings, LogOut, X, Home, Shield, Eye, Network, User, KeyRound, Crown, Award, Clock, Wallet, Banknote, Percent, Sparkles, ClipboardList, FileText, ChevronDown, Calculator, Layers, Receipt } from 'lucide-react';
 import { supabase } from '../supabase.js';
 import { ThemePicker } from './ThemePicker.jsx';
 import { PushToggle } from './PushToggle.jsx';
@@ -45,6 +45,8 @@ function Sidebar({ view, setView, profile, businesses, zones, activeBusinessId, 
 
   const NAV_ITEMS = [
     { id: 'dashboard', label: 'ภาพรวม', icon: Home },
+    // โชว์ให้คนที่เห็นการ์ดบิลในหน้าภาพรวมอยู่แล้ว (ไม่ขึ้นกับเมนูที่เปิดรายคน) · เห็นมิเตอร์ไหน = RLS
+    { id: 'bills', label: 'บิลน้ำไฟ', icon: Receipt, show: canManageBiz || myFormCount > 0 },
     { id: 'businesses', label: 'ธุรกิจและโซน', icon: Building2, show: canManageBiz && navAllowed('businesses') },
     { id: 'positions', label: 'ตำแหน่ง', icon: Award, show: navAllowed('positions') },
     { id: 'employees', label: 'พนักงาน', icon: Users, show: navAllowed('employees') },

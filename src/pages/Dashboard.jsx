@@ -242,7 +242,7 @@ function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs
         )}
 
         {/* บิลน้ำไฟที่ยังไม่จ่าย แยกธุรกิจ — เจ้าของเห็นทั้งหมด · คนอื่นเห็นตามธุรกิจ/ฟอร์มที่ดูแล (RLS) ไม่มีมิเตอร์ = ไม่โชว์ */}
-        {(isOwner || isBM || forms.length > 0) && <UtilityBillsCard isOwner={isOwner} />}
+        {(isOwner || isBM || forms.length > 0) && <UtilityBillsCard isOwner={isOwner} onOpenAll={() => setView('bills')} />}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* ข้อมูลจากผู้จัดการ (เจ้าของเห็นทุกฟอร์ม) */}

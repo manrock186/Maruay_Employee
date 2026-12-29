@@ -15,7 +15,7 @@ function PageHeader({ title, subtitle, children }) {
   return (
     <div className="bg-white border-b border-stone-200 px-4 sm:px-8 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <div className="min-w-0">
-        <h1 className="text-xl sm:text-3xl font-bold text-stone-800 tracking-tight truncate">{title}</h1>
+        <h1 className="text-xl sm:text-3xl font-bold text-stone-800 tracking-tight truncate py-2 -my-2">{title}</h1>
         {subtitle && <p className="text-[13px] sm:text-[15px] text-stone-500 mt-0.5 sm:mt-1">{subtitle}</p>}
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">{children}</div>

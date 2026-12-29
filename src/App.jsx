@@ -34,6 +34,7 @@ const SsoPage = lazy(() => import('./pages/SsoPage.jsx').then((m) => ({ default:
 const UsersPage = lazy(() => import('./pages/UsersPage.jsx').then((m) => ({ default: m.UsersPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx').then((m) => ({ default: m.SettingsPage })));
 const MyFormsPage = lazy(() => import('./pages/DataFormsPage.jsx').then((m) => ({ default: m.MyFormsPage })));
+const UtilityBillsPage = lazy(() => import('./pages/UtilityBillsPage.jsx').then((m) => ({ default: m.UtilityBillsPage })));
 const DataFormsAdminPage = lazy(() => import('./pages/DataFormsPage.jsx').then((m) => ({ default: m.DataFormsAdminPage })));
 
 // โหลด chunk ของหน้าอื่นเก็บไว้ล่วงหน้าตอนเครื่องว่าง (หลังหน้าแรกขึ้นแล้ว) → กดเมนูแล้วไม่ต้องรอดาวน์โหลดโค้ดหน้านั้น
@@ -392,6 +393,7 @@ export default function App() {
 
   // ---- แบบฟอร์มข้อมูลที่มอบหมายให้ฉัน + badge "ยังไม่ส่งเดือนนี้" ที่เมนู "ส่งข้อมูล" ----
   const myForms = useMemo(() => dataForms.filter((f) => f.active !== false && f.assigneeUserId === profile?.id), [dataForms, profile?.id]);
+  const canSeeBills = !!(profile?.isOwner || profile?.isBM || myForms.length); // หน้า "บิลน้ำไฟ" = คนที่เห็นการ์ดบิลในหน้าภาพรวม · เห็นมิเตอร์ไหน = RLS
   useEffect(() => {
     if (!profile || !myForms.length) { setMyFormsPending(0); return; }
     let cancelled = false;
@@ -420,7 +422,8 @@ export default function App() {
   // หน้า "ส่งข้อมูล" ของคนที่ไม่ใช่เจ้าของ อยู่ได้เฉพาะตอนยังมีฟอร์มที่มอบหมายให้ — ถูกย้ายไปให้คนอื่นแล้วกลับไปภาพรวม ไม่ค้างหน้าเปล่า
   useEffect(() => {
     if (view === 'myforms' && profile && !profile.isOwner && !myForms.length) setView('dashboard');
-  }, [view, profile, myForms]);
+    if (view === 'bills' && profile && !canSeeBills) setView('dashboard');
+  }, [view, profile, myForms, canSeeBills]);
 
   // ---- HANDLERS ----
   const changeBusiness = (id) => { setActiveBusinessId(id || null); setActiveZoneId(null); };
@@ -1165,6 +1168,7 @@ export default function App() {
             ops={ops}
           />
         )}
+        {view === 'bills' && canSeeBills && <UtilityBillsPage />}
         {view === 'businesses' && (profile.isOwner || profile.isBM) && (
           <BusinessesPage
             businesses={businesses}
