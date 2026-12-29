@@ -83,12 +83,21 @@ function mwaBill(t: string): Partial<Parsed> | null {
   const r = slash(read[1]);
   return r ? { account: id[1], invoice: id[2], due: slash(due[0]), amount: num(cur[0]), year: +r.slice(0, 4), month: +r.slice(5, 7) } : null;
 }
+// ใบเสร็จประปา: วันที่ในตารางคือวันที่ออกบิล · ยังไม่เคยเห็นใบที่มีค่าปรับ ถ้ายอดรวมไม่ตรงกับรายการ = ไม่อ่าน
+function mwaReceipt(t: string): Partial<Parsed> | null {
+  const id = uniq(t, /\(Account No\.\)\s*(\d{10})\b/g), paid = uniq(t, /วันที่ \(Date\)\s*(\d\d\/\d\d\/\d{4})/g), total = uniq(t, /\(Grand Total\)\s+([\d,]+\.\d\d)/g);
+  const lines = [...t.matchAll(/^(\d\d\/\d\d\/\d{4})\s+[\d,]+\s+(\d+)\s+[\d,]+\.\d\d\s+[\d,]+\.\d\d\s+([\d,]+\.\d\d)\s+([\d,]+\.\d\d)\s+([\d,]+\.\d\d)\s*$/gm)]
+    .map((m) => ({ readDate: slash(m[1]), invoice: m[2], amount: num(m[5]), lateFee: 0, ok: Math.abs(num(m[3]) + num(m[4]) - num(m[5])) < 0.02 }));
+  if (id.length !== 1 || paid.length !== 1 || !slash(paid[0]) || total.length !== 1 || !lines.length || lines.some((l) => !l.ok || !l.readDate)) return null;
+  if (Math.abs(lines.reduce((s, l) => s + l.amount, 0) - num(total[0])) > 0.02) return null;
+  return { account: id[0], paidDate: slash(paid[0]), lines: lines.map(({ ok: _, ...l }) => l) };
+}
 
 export function parseMail(utility: 'electric' | 'water', subject: string, text: string | null): Parsed {
   const kind = kindOf(subject);
   if (kind === 'other') return { utility, kind, outcome: 'ignored' };
   const account = accountInSubject(subject);
-  const got = text == null ? null : utility === 'electric' ? (kind === 'bill' ? meaBill(text) : meaReceipt(text)) : kind === 'bill' ? mwaBill(text) : null;
+  const got = text == null ? null : utility === 'electric' ? (kind === 'bill' ? meaBill(text) : meaReceipt(text)) : kind === 'bill' ? mwaBill(text) : mwaReceipt(text);
   if (!got) return { utility, kind, outcome: 'unclear', account, note: text == null ? 'ไม่มีไฟล์ PDF' : 'รูปแบบบิลไม่ตรงกับที่รู้จัก' };
   // เลขบัญชีในหัวเมลกับในไฟล์ต้องตรงกัน ไม่งั้นไม่ใช้ทั้งคู่ (ไม่เขียน ไม่ส่งต่อ)
   if (account && account.replace(/^0+/, '') !== got.account!.replace(/^0+/, '')) return { utility, kind, outcome: 'unclear', note: 'เลขบัญชีในเมลกับในไฟล์ไม่ตรงกัน' };
