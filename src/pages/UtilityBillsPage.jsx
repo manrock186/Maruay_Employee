@@ -4,7 +4,7 @@ import { MONTH_NAMES, fmtMoney } from '../lib/payroll.js';
 import { bkkDate, billKey, billTotal, meterName, shortDate } from '../lib/utilityBills.js';
 import { billOverview } from '../lib/utilityOverview.js';
 import { utilityBills } from '../lib/utilityBillsDb.js';
-import { PaidButton, pillCls } from '../components/UtilityBills.jsx';
+import { BillPill, PaidButton } from '../components/UtilityBills.jsx';
 import { FileButton } from '../components/UtilityBillFiles.jsx';
 import { EmptyState, PageHeader, PageLoading } from '../ui/index.jsx';
 
@@ -12,11 +12,10 @@ import { EmptyState, PageHeader, PageLoading } from '../ui/index.jsx';
 // เห็นมิเตอร์ไหนได้ ฐานข้อมูลบังคับ (RLS เดียวกับการ์ดหน้าภาพรวม) — หน้านี้ไม่กรองสิทธิ์เอง
 
 const OPEN_ALL_UNDER = 40; // รายการไม่เกินนี้ = กางทุกเดือน · มากกว่านี้กางแค่ 2 เดือนล่าสุด
-const COLS = [17, 15.5, 11.5, 16, 8, 7.5, 16, 8.5]; // กว้างคงที่ทุกเดือน ให้คอลัมน์ตรงกัน · 4 ช่องแรกรวม 60 = ที่ที่แถบเลือกวันจ่ายเริ่มทับ (PaidButton inRow)
+const COLS = [16.5, 15.5, 11, 16.5, 8, 15, 17.5]; // กว้างคงที่ทุกเดือน ให้คอลัมน์ตรงกัน · 4 ช่องแรกรวมราว 59 = ที่ที่แถบเลือกวันจ่ายเริ่มทับ (PaidButton inRow)
 const NO_FILTER = { year: 0, month: 0, site: '', status: 'all' };
 const TILES = [['all', 'ทั้งหมด', 'text-stone-900'], ['unpaid', 'ยังไม่จ่าย', 'text-rose-700'], ['paid', 'จ่ายแล้ว', 'text-green-800']];
-const pillText = (row) => (row.waiting ? 'บิลยังไม่มา' : !row.bill ? 'มีแต่ไฟล์ ไม่มียอด' : row.bill.status === 'paid' ? 'จ่ายแล้ว' : row.state.text);
-const pillCode = (row) => (row.bill ? row.state.code : 'none');
+const pillState = (row) => row.state || { code: 'none', text: row.waiting ? 'บิลยังไม่มา' : 'มีแต่ไฟล์ ไม่มียอด' };
 
 function MeterLabel({ meter }) {
   const Icon = meter.kind === 'water' ? Droplets : Zap;
@@ -49,7 +48,7 @@ function MonthSection({ group, open, onToggle, today, onChanged }) {
               <tr className="text-left text-xs text-stone-500 bg-stone-50">
                 {['สถานที่', 'มิเตอร์'].map((h) => <th key={h} className="font-medium px-2 first:pl-5 py-2">{h}</th>)}
                 <th className="font-medium px-2 pr-4 py-2 text-right">ยอด (บาท)</th>
-                {['สถานะ', 'ครบกำหนด', 'จ่ายเมื่อ', 'โหลดไฟล์'].map((h) => <th key={h} className="font-medium px-2 py-2">{h}</th>)}
+                {['สถานะ', 'กำหนด', 'โหลดไฟล์'].map((h) => <th key={h} className="font-medium px-2 py-2">{h}</th>)}
                 <th className="pl-2 pr-5 py-2"><span className="sr-only">เปลี่ยนสถานะ</span></th>
               </tr>
             </thead>
@@ -64,9 +63,8 @@ function MonthSection({ group, open, onToggle, today, onChanged }) {
                     )}
                     <td className="px-2 py-2"><MeterLabel meter={row.meter} /></td>
                     <td className="px-2 pr-4 py-2 text-right"><Amount bill={row.bill} /><LateFee bill={row.bill} /></td>
-                    <td className="px-2 py-2"><span className={pillCls(pillCode(row))} title={row.state?.age}>{pillText(row)}</span></td>
+                    <td className="px-2 py-2"><BillPill state={pillState(row)} title={row.state?.age} /></td>
                     <td className="px-2 py-2 whitespace-nowrap text-stone-700">{row.bill?.dueDate ? shortDate(row.bill.dueDate, today) : row.bill && <span className="text-stone-400">ไม่ทราบ</span>}</td>
-                    <td className="px-2 py-2 whitespace-nowrap text-stone-700">{row.bill?.status === 'paid' ? (row.bill.paidDate ? shortDate(row.bill.paidDate, today) : <span className="text-stone-400">ไม่ทราบ</span>) : ''}</td>
                     <td className="px-2 py-2"><div className="flex flex-wrap gap-1.5"><FileButtons row={row} short /></div></td>
                     <td className="pl-2 pr-5 py-2"><div className="flex items-center justify-end min-h-[40px]">{paidBtn(row, true)}</div></td>
                   </tr>
@@ -84,13 +82,13 @@ function MonthSection({ group, open, onToggle, today, onChanged }) {
                 </div>
                 {s.rows.map((row) => {
                   const { bill } = row;
-                  const dates = bill && [bill.dueDate && `กำหนด ${shortDate(bill.dueDate, today)}`, bill.status === 'paid' && bill.paidDate && `จ่าย ${shortDate(bill.paidDate, today)}`].filter(Boolean).join(' · ');
+                  const dates = bill?.dueDate && `กำหนด ${shortDate(bill.dueDate, today)}`;
                   const hasFiles = row.files.bill.length + row.files.receipt.length > 0;
                   return (
                     <div key={rowKey(row)} className="px-4 py-3 border-t border-stone-100 text-sm">
                       <div className="flex items-baseline justify-between gap-3"><MeterLabel meter={row.meter} /><div className="text-right"><Amount bill={bill} /><LateFee bill={bill} /></div></div>
                       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                        <div className="grow basis-40 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500"><span className={pillCls(pillCode(row))}>{pillText(row)}</span>{dates}</div>
+                        <div className="grow basis-40 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500"><BillPill state={pillState(row)} />{dates}</div>
                         {paidBtn(row)}
                       </div>
                       {hasFiles && <div className="mt-2 flex flex-wrap items-center gap-2"><FileButtons row={row} /></div>}
