@@ -7,6 +7,7 @@ import { isProbationPeriod } from '../lib/probation.js';
 import { formDuePeriod, formDueDate, isSubmitted, clampDueDay, LAST_DAY } from '../lib/dataForms.js';
 import { isVisibleNoti, NOTI_META } from '../components/NotificationBell.jsx';
 import { PageHeader } from '../ui/index.jsx';
+import { UtilityBillsCard } from '../components/UtilityBills.jsx';
 import { SsoDashboardCard } from '../components/SsoDashboardCard.jsx';
 
 // ============ หน้าภาพรวม ============
@@ -239,6 +240,9 @@ function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs
             })}
           </div>
         )}
+
+        {/* บิลน้ำไฟที่ยังไม่จ่าย แยกธุรกิจ — เจ้าของเห็นทั้งหมด · คนอื่นเห็นตามธุรกิจ/ฟอร์มที่ดูแล (RLS) ไม่มีมิเตอร์ = ไม่โชว์ */}
+        {(isOwner || isBM || forms.length > 0) && <UtilityBillsCard />}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* ข้อมูลจากผู้จัดการ (เจ้าของเห็นทุกฟอร์ม) */}

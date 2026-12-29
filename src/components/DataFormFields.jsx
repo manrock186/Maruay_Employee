@@ -45,8 +45,9 @@ function groupTone(name, index = 0) {
 }
 
 // period = { year, month } ของงวดที่กำลังกรอก · ledgerView: 'year' (ตารางทั้งปีแบบ Excel) | 'month' (รายการเป็นแถว)
+// cellExtra(rowKey, month, value) = ของที่โชว์ใต้ช่องยอดเงิน (เช่น ป้ายสถานะจ่ายบิล) ไม่เกี่ยวกับค่าที่กรอก
 // yearAnswers/yearStatus = ค่าของเดือนอื่นในปีเดียวกัน (สำหรับ ledger) { [month]: tableValue } / { [month]: 'submitted'|'draft' }
-function FieldInput({ field, value, onChange, prevValue, disabled, period, ledgerView = 'month', yearAnswers, yearStatus, onPickMonth, onChangeMonth }) {
+function FieldInput({ field, value, onChange, prevValue, disabled, period, ledgerView = 'month', yearAnswers, yearStatus, onPickMonth, onChangeMonth, cellExtra }) {
   const id = `df_${field.key}`;
   const label = (
     <label htmlFor={id} className="block text-sm font-medium text-stone-700 mb-1">
@@ -65,8 +66,8 @@ function FieldInput({ field, value, onChange, prevValue, disabled, period, ledge
       <div>
         {label}
         {ledger
-          ? <LedgerYearTable field={field} year={period.year} month={period.month} value={value} onChange={onChange} onChangeMonth={onChangeMonth} yearAnswers={yearAnswers} yearStatus={yearStatus} disabled={disabled} onPickMonth={onPickMonth} />
-          : <TableInput field={field} value={value} onChange={onChange} prevValue={prevValue} disabled={disabled} period={period} />}
+          ? <LedgerYearTable field={field} year={period.year} month={period.month} value={value} onChange={onChange} onChangeMonth={onChangeMonth} yearAnswers={yearAnswers} yearStatus={yearStatus} disabled={disabled} onPickMonth={onPickMonth} cellExtra={cellExtra} />
+          : <TableInput field={field} value={value} onChange={onChange} prevValue={prevValue} disabled={disabled} period={period} cellExtra={cellExtra} />}
         {field.hint && <p className="text-xs text-stone-400 mt-1">{field.hint}</p>}
       </div>
     );
@@ -114,7 +115,7 @@ function CellInput({ col, value, onChange, placeholder, title, disabled, compact
 }
 
 // ตาราง "รายการเป็นแถว": แถวคงที่ (field.rows — มีหัวกลุ่มถ้าตั้ง group) หรือเพิ่มแถวเอง (rows ว่าง → value เป็น array)
-function TableInput({ field, value, onChange, prevValue, disabled, period }) {
+function TableInput({ field, value, onChange, prevValue, disabled, period, cellExtra }) {
   const dynamic = isDynamicTable(field);
   const cols = field.columns || [];
   const rows = tableRows(field, value);
@@ -172,6 +173,7 @@ function TableInput({ field, value, onChange, prevValue, disabled, period }) {
                         <CellInput col={c} value={r.cells[c.key]} onChange={(v) => setCell(r.key, c.key, v)} disabled={disabled} placeholder={ph} warn={!!w}
                           title={isBlank(pv) ? '' : `เดือนก่อน ${c.type === 'number' ? fmtMoney(pv) : pv}${w ? ` · ต่างกันเกิน ${CHANGE_WARN_PCT}%` : ''}`} />
                         <ChangeWarn w={w} compact />
+                        {cellExtra && period && c.type === 'number' && !dynamic && <div className="mt-1 text-right">{cellExtra(r.key, period.month, r.cells[c.key])}</div>}
                       </td>
                     );
                   })}
@@ -207,7 +209,7 @@ function TableInput({ field, value, onChange, prevValue, disabled, period }) {
 // ตาราง "ทั้งปี" แบบ Excel ของผู้จัดการ: เดือนเป็นแถว · รายการ (บัญชี) เป็นคอลัมน์ (มีหัวกลุ่ม ค่าไฟ/ค่าน้ำ/…) · แต่ละรายการมีคอลัมน์ย่อยตาม field.columns
 // **ทุกเดือนกรอกได้** (บิลมาช้า/เร็ว รอบบิลไม่ตรงเดือน ผู้จัดการหยอดลงเดือนที่บิลมา) — เดือนที่เลือกไฮไลต์ (สถานะ/ปุ่มส่งเป็นของเดือนนั้น)
 // เดือนอื่นแก้ผ่าน onChangeMonth(m, value) → หน้าเก็บเป็นร่างของเดือนนั้นแล้วบันทึกพร้อมกัน · กดชื่อเดือนเพื่อย้ายเดือนที่เลือก
-function LedgerYearTable({ field, year, month, value, onChange, onChangeMonth, yearAnswers = {}, yearStatus = {}, disabled, onPickMonth }) {
+function LedgerYearTable({ field, year, month, value, onChange, onChangeMonth, yearAnswers = {}, yearStatus = {}, disabled, onPickMonth, cellExtra }) {
   const cols = field.columns || [];
   const items = field.rows || [];
   const groups = rowGroups(field);
@@ -265,8 +267,9 @@ function LedgerYearTable({ field, year, month, value, onChange, onChangeMonth, y
                   {st && <span className={`ml-1.5 text-[10px] ${st === 'submitted' ? 'text-emerald-700' : 'text-stone-400'}`}>{st === 'submitted' ? '✓ ส่งแล้ว' : 'ร่าง'}</span>}
                 </td>
                 {items.map((r) => cols.map((c, ci) => (
-                  <td key={`${r.key}.${c.key}`} className={`px-1 py-0.5 ${active ? toneOf(r.group).cellActive : toneOf(r.group).cell} ${edgeOf(r, ci)}`}>
+                  <td key={`${r.key}.${c.key}`} className={`px-1 py-0.5 align-top ${active ? toneOf(r.group).cellActive : toneOf(r.group).cell} ${edgeOf(r, ci)}`}>
                     <CellInput compact col={c} value={v?.[r.key]?.[c.key]} onChange={(val) => setCell(m, r.key, c.key, val)} disabled={disabled} placeholder={c.type === 'number' ? '0' : resolvePlaceholder(c.placeholder, { year, month: m })} />
+                    {cellExtra && c.type === 'number' && <div className="mt-0.5 mb-0.5 text-right leading-none">{cellExtra(r.key, m, v?.[r.key]?.[c.key])}</div>}
                   </td>
                 )))}
               </tr>
