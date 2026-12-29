@@ -141,7 +141,7 @@ function UtilityBillsCard({ isOwner = false, onOpenAll }) {
       )}
       <div className="px-5 py-3 border-t border-stone-100 text-xs text-stone-500 space-y-0.5">
         {view.sites.length > 0 && view.clear.length > 0 && <div>ไม่มีบิลค้างตามที่เช็กไว้: {view.clear.join(', ')}</div>}
-        {view.waiting > 0 && <div>ยังไม่มีบิลของเดือนนี้ {view.waiting} มิเตอร์</div>}
+        {view.waiting > 0 && <div>บิลเดือนนี้ยังไม่มา {view.waiting} มิเตอร์</div>}
         {counts.check.n > 0 && <div>รอเช็ก = เลยวันครบกำหนดแล้ว แต่ยังไม่มีใครเช็กซ้ำว่าจ่ายหรือยัง</div>}
       </div>
     </section>

@@ -39,10 +39,25 @@ describe('หน้ารวมบิลน้ำไฟ', () => {
     expect(v.months[0].sites[0].rows.map((r) => r.meter.id)).toEqual(['a', 'c']);
     expect(v.months[0].unpaid).toMatchObject({ n: 1, total: 100.1 });
   });
-  it('บอกมิเตอร์ที่ยังไม่มีบิลเฉพาะเดือนปัจจุบัน', () => {
-    expect(view().waiting.map((m) => m.id)).toEqual(['b']);
-    expect(view({ month: 11 }).waiting).toEqual([]);
-    expect(view({ status: 'unpaid' }).waiting).toEqual([]);
+  const waits = (v) => v.months.map((m) => [m.key, m.waiting, m.sites.flatMap((s) => s.rows.filter((r) => r.waiting).map((r) => r.meter.id)).join()]);
+  it('บิลยังไม่มา: ขึ้นเป็นแถวของเดือนนี้ ไม่เปลี่ยนจำนวนใบและยอดรวม', () => {
+    const v = view();
+    expect(waits(v)).toEqual([['2026-12', 1, 'b'], ['2026-11', 0, ''], ['2025-12', 0, '']]);
+    expect(v.months[0].sites.map((s) => [s.site, s.sum.n])).toEqual([['ที่ 1', 2], ['ที่ 2', 0]]);
+    expect(v.months[0].sum).toMatchObject({ n: 2, total: 120.3 });
+    expect(v.totals.all.n).toBe(5);
+    expect(waits(view({ site: 'ที่ 1' }))[0]).toEqual(['2026-12', 0, '']);
+    for (const status of ['unpaid', 'paid']) expect(waits(view({ status })).every((w) => w[1] === 0)).toBe(true);
+    expect(view({ site: 'ที่ 2', status: 'unpaid', month: 12 }).months).toEqual([]);
+  });
+  it('บิลยังไม่มา: เดือนก่อนนับเฉพาะมิเตอร์ที่ติดตามอยู่แล้ว · เดือนใหม่ที่ยังไม่มีบิลเลยก็ขึ้น · มีไฟล์แล้วไม่นับ', () => {
+    const jan = view({ today: '2027-01-02' });
+    expect(waits(jan).slice(0, 2)).toEqual([['2027-1', 3, 'a,c,b'], ['2026-12', 1, 'b']]);
+    expect(jan.years[0]).toBe(2027);
+    const more = [...M, { id: 'n', site: 'ที่ 2', kind: 'electric', label: 'ใหม่', sortOrder: 5, createdAt: '2026-12-29T03:00:00Z' }];
+    expect(waits(billOverview(more, bills, null, { today })).slice(0, 2)).toEqual([['2026-12', 2, 'b,n'], ['2026-11', 0, '']]);
+    expect(waits(billOverview(more, bills, null, { today: '2027-01-02' }))[1]).toEqual(['2026-12', 2, 'b,n']);
+    expect(waits(view({}, [F('1', 'b', 'bill', 2026, 12)]))[0]).toEqual(['2026-12', 0, '']);
   });
   it('มีแต่ไฟล์ก็โชว์แต่ไม่นับเป็นบิล · ไฟล์ที่ไม่รู้เดือนแยกไว้', () => {
     const v = view({}, [F('1', 'b', 'receipt', 2025, 12), F('2', 'a', 'bill', 2026, 12), F('3', 'a', 'receipt', null, null), F('4', 'x', 'bill', null, null)]);
@@ -54,6 +69,6 @@ describe('หน้ารวมบิลน้ำไฟ', () => {
     expect(view({ status: 'paid' }, [F('1', 'b', 'receipt', 2025, 12)]).months.flatMap((m) => m.sites).every((s) => s.rows.every((r) => r.bill))).toBe(true);
   });
   it('ไม่มีข้อมูลก็ไม่พัง', () => {
-    expect(billOverview([], [], null, { today })).toMatchObject({ sites: [], years: [], months: [], waiting: [], loose: [] });
+    expect(billOverview([], [], null, { today })).toMatchObject({ sites: [], years: [], months: [], loose: [] });
   });
 });
