@@ -4,7 +4,8 @@ import { MONTH_NAMES, fmt, fmtMoney } from '../lib/payroll.js';
 import { FIELD_TYPES, COLUMN_TYPES, SOURCES, newKey, normalizeFields, isLedgerTable, answerProgress, isSubmitted, editedAfterSubmit, prevPeriod, nextPeriod, missingItems, periodLabel, LAST_DAY, formOffset, clampDueDay, formDuePeriod, formDueDate, dueRuleLabel, bigChanges, CHANGE_WARN_PCT } from '../lib/dataForms.js';
 import { FieldInput } from '../components/DataFormFields.jsx';
 import { BillPill, PaidButton, pillCls } from '../components/UtilityBills.jsx';
-import { cellBillState, bkkDate, meterName, billPeriodText, shortDate } from '../lib/utilityBills.js';
+import { BillFiles } from '../components/UtilityBillFiles.jsx';
+import { cellBillState, filesFor, bkkDate, meterName, billPeriodText, shortDate } from '../lib/utilityBills.js';
 import { utilityBills } from '../lib/utilityBillsDb.js';
 import { buildFromFeed, mergePatch, editedFromAuto, autoKeyLabel, ymLabel } from '../lib/propertyFeed.js';
 import { Modal, FormField, FormActions, EmptyState, PageHeader } from '../ui/index.jsx';
@@ -45,7 +46,7 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
     setFormId(form.id);
   }, [form, formId]);
   // สถานะจ่ายของบิลน้ำ-ไฟ (คนละตารางกับยอดในฟอร์ม) — ฟอร์มที่ไม่มีมิเตอร์ผูกไว้จะไม่โชว์อะไร · อ่านอย่างเดียว ไม่แตะ answers
-  const [bills, setBills] = useState({ key: '', meters: [], bills: [] });
+  const [bills, setBills] = useState({ key: '', meters: [], bills: [], files: null });
   const [billReload, setBillReload] = useState(0);
   const [billOpen, setBillOpen] = useState(null); // { rowKey, month }
   const billsKey = form && hasLedger ? `${form.id}@${year}` : '';
@@ -57,7 +58,7 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
       if (cancelled || !r) return;
       const meters = r.meters.filter((m) => m.formId === form.id);
       const ids = new Set(meters.map((m) => m.id));
-      setBills({ key: billsKey, meters, bills: r.bills.filter((b) => ids.has(b.meterId)) });
+      setBills({ key: billsKey, meters, bills: r.bills.filter((b) => ids.has(b.meterId)), files: r.files });
     })();
     return () => { cancelled = true; };
   }, [billsKey, billReload]);
@@ -300,7 +301,7 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
               <FieldInput key={f.key} field={f} value={answers[f.key]} prevValue={prevSub?.answers?.[f.key]} onChange={(v) => setAnswer(f.key, v)} disabled={saving}
                 period={{ year, month }} ledgerView={ledgerView} yearAnswers={isLedgerTable(f) ? yearAnswersFor(f.key) : undefined} yearStatus={yearStatus} onPickMonth={(m) => changePeriod({ year, month: m })} onChangeMonth={(m, v) => setMonthAnswer(m, f.key, v)} cellExtra={isLedgerTable(f) && hasMeters ? billCell : undefined} />
             ))}
-            {hasMeters && <p className="text-xs text-stone-500">ป้ายใต้ยอดเงิน = สถานะจ่ายของบิลนั้น กดที่ป้ายเพื่อดูวันครบกำหนดหรือบันทึกว่าจ่ายแล้ว (ไม่เปลี่ยนยอดที่กรอก) · "รอเช็ก" = เลยวันครบกำหนดแล้ว แต่ยังไม่มีใครเช็กซ้ำ</p>}
+            {hasMeters && <p className="text-xs text-stone-500">ป้ายใต้ยอดเงิน = สถานะจ่ายของบิลนั้น กดที่ป้ายเพื่อดูวันครบกำหนด โหลดบิลหรือใบเสร็จ หรือบันทึกว่าจ่ายแล้ว (ไม่เปลี่ยนยอดที่กรอก) · "รอเช็ก" = เลยวันครบกำหนดแล้ว แต่ยังไม่มีใครเช็กซ้ำ</p>}
             <FormField label="หมายเหตุถึงผู้คิดคอม">
               <textarea rows={2} value={note} onChange={(e) => { setNote(e.target.value); setDirty(true); }} disabled={saving} className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm resize-y" placeholder="ถ้ามี" />
             </FormField>
@@ -318,6 +319,7 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
               <p>{openBill.age || 'ยังไม่มีใครเช็กบิลใบนี้'}</p>
               {openBill.bill?.note && <p>{openBill.bill.note}</p>}
             </div>
+            {bills.files && <BillFiles meter={openBill.meter} files={filesFor(bills.files, openBill.meter.id, year, billOpen.month)} paid={openBill.code === 'paid'} />}
             <PaidButton meterId={openBill.meter.id} year={year} month={billOpen.month} bill={openBill.bill} onChanged={() => setBillReload((n) => n + 1)} />
           </div>
         </Modal>

@@ -91,4 +91,29 @@ function cellBillState(meters, bills, { rowKey, year, month, amount, today = bkk
   return { code: blank ? 'none' : 'unknown', text: blank ? 'ยังไม่มีบิล' : 'ไม่ทราบว่าจ่ายหรือยัง', age: '', bill: null, meter };
 }
 
+// ---- ไฟล์ PDF (utility_bill_files): 1 แถว = ไฟล์ 1 ไฟล์ของมิเตอร์ × เดือน · เดือนว่าง = อ่านเดือนจากไฟล์ไม่ออก ----
+const filesFor = (files, meterId, year, month) => {
+  const own = (files || []).filter((f) => f.meterId === meterId && f.periodYear === year && f.periodMonth === month)
+    .sort((a, b) => String(b.receivedAt).localeCompare(String(a.receivedAt)));
+  return { bill: own.filter((f) => f.kind === 'bill'), receipt: own.filter((f) => f.kind === 'receipt') };
+};
+// ชื่อไฟล์ตอนโหลด เช่น "ใบเสร็จค่าไฟ บ้านใบไม้ 3-46 พ.ย. 2569.pdf"
+const billFileName = (meter, f) => {
+  const when = f.periodMonth ? `${MONTH_ABBR[f.periodMonth - 1]} ${f.periodYear + 543}` : `เข้าเมล ${shortDate(bkkDate(f.receivedAt), '')}`;
+  return `${f.kind === 'receipt' ? 'ใบเสร็จ' : 'บิล'}${KIND_LABEL[meter?.kind] || ''} ${meter?.site || ''} ${meter?.label || ''} ${when}.pdf`.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ');
+};
+// หน้าต่าง "บิลย้อนหลัง" ของ 1 ที่ใน 1 ปี → { months: [{ month, rows: [{ meter, bill, files }] }], loose: [{ meter, file }] } เดือนใหม่ก่อน
+function billArchive(meters, bills, files, { site, year }) {
+  const own = (meters || []).filter((m) => m.site === site && m.active !== false).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+  const months = [];
+  for (let month = 12; month >= 1; month -= 1) {
+    const rows = own.map((meter) => ({ meter, bill: (bills || []).find((b) => b.meterId === meter.id && b.periodYear === year && b.periodMonth === month) || null, files: filesFor(files, meter.id, year, month) }))
+      .filter((r) => r.bill || r.files.bill.length || r.files.receipt.length);
+    if (rows.length) months.push({ month, rows });
+  }
+  const loose = own.flatMap((meter) => (files || []).filter((f) => f.meterId === meter.id && !f.periodMonth && Number(bkkDate(f.receivedAt).slice(0, 4)) === year).map((file) => ({ meter, file })));
+  return { months, loose };
+}
+
+export { filesFor, billFileName, billArchive };
 export { SOON_DAYS, KIND_LABEL, bkkDate, daysBetween, shortDate, billTotal, ageText, billState, meterName, billPeriodText, billKey, groupBills, cellBillState };

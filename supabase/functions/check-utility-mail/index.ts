@@ -1,6 +1,6 @@
 // supabase/functions/check-utility-mail/index.ts
 //
-// เช็กบิลน้ำ-ไฟจากเมลของเจ้าของ ผ่าน Google Apps Script (docs/utility_mail_script) แล้วส่งต่อบิล/ใบเสร็จตามรายชื่อผู้รับ
+// เช็กบิลน้ำ-ไฟจากเมลของเจ้าของ ผ่าน Google Apps Script (docs/utility_mail_script) แล้วส่งต่อบิล/ใบเสร็จตามรายชื่อผู้รับ และเก็บ PDF ไว้ให้โหลดในแอป
 //   start  แอป (เจ้าของล็อกอิน)      → เปิดรอบ ได้เลขรอบ แล้วเรียกสคริปต์
 //   kick   pg_cron (มีเลขรอบ)       → เรียกสคริปต์
 //   plan / want / mail / sent / done  สคริปต์เรียกกลับ ต้องมีเลขรอบที่ยังไม่หมดอายุ (6 นาที)
@@ -53,6 +53,15 @@ const background = (p: Promise<unknown>) => {
   if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(q);
 };
 
+// เก็บ PDF ในถังส่วนตัวให้โหลดในแอป · พลาด = ไม่กระทบการอ่านบิลและการส่งต่อ รอบหน้าลองใหม่
+async function saveFile(nonce: string, id: string, path: string, pdf: string) {
+  try {
+    const { error } = await admin.storage.from('utility-bills').upload(path, Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0)), { contentType: 'application/pdf', upsert: true });
+    if (error) throw new Error(error.message);
+    await rpc('utility_file_saved', { p_nonce: nonce, p_mail: id });
+  } catch (e) { console.error('check-utility-mail file:', String(e).slice(0, 300)); }
+}
+
 // deno-lint-ignore no-explicit-any
 async function readMail(b: any): Promise<Parsed> {
   const from = String(b.from ?? '').toLowerCase().match(/<([^<>]+)>\s*$/)?.[1] ?? String(b.from ?? '').toLowerCase().trim();
@@ -100,8 +109,9 @@ Deno.serve(async (req) => {
     if (b.action === 'mail') {
       if (typeof b.id !== 'string' || !Number.isFinite(b.at)) return json({ ok: false }, 400);
       const p = await readMail(b);
-      const r = await rpc('utility_mail_apply', { p_nonce: n, p: { ...p, id: b.id, receivedAt: new Date(b.at).toISOString() } });
+      const r = await rpc('utility_mail_apply', { p_nonce: n, p: { ...p, id: b.id, receivedAt: new Date(b.at).toISOString(), hasFile: typeof b.pdf === 'string' && b.pdf.startsWith('JVBER') } }); // JVBER = %PDF
       if (!r) return json({ ok: false }, 401);
+      if (r.file) await saveFile(n, b.id, r.file, b.pdf);
       // deno-lint-ignore no-explicit-any
       return json({ ok: true, send: r.send.map((f: any) => {
         const receipt = f.mail === 'receipt';
