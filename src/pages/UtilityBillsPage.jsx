@@ -17,6 +17,8 @@ const NO_FILTER = { year: 0, month: 0, site: '', status: 'all' };
 const TILES = [['all', 'ทั้งหมด', 'text-stone-900'], ['unpaid', 'ยังไม่จ่าย', 'text-rose-700'], ['paid', 'จ่ายแล้ว', 'text-green-800']];
 const pillState = (row) => row.state || { code: 'none', text: row.waiting ? 'บิลยังไม่มา' : 'มีแต่ไฟล์ ไม่มียอด' };
 
+const Usual = ({ row }) => (row.usual ? <span className="text-xs text-stone-600">{row.usual.text}{row.usual.late > 0 && <span className="text-orange-800 font-medium whitespace-nowrap"> เลยมา {row.usual.late} วัน</span>}</span> : null);
+
 function MeterLabel({ meter }) {
   const Icon = meter.kind === 'water' ? Droplets : Zap;
   return <span className="text-stone-800"><Icon className={`w-4 h-4 inline -mt-0.5 mr-1.5 ${meter.kind === 'water' ? 'text-sky-600' : 'text-yellow-600'}`} />{meterName(meter)}</span>;
@@ -64,9 +66,10 @@ function MonthSection({ group, open, onToggle, today, onChanged }) {
                     <td className="px-2 py-2"><MeterLabel meter={row.meter} /></td>
                     <td className="px-2 pr-4 py-2 text-right"><Amount bill={row.bill} /><LateFee bill={row.bill} /></td>
                     <td className="px-2 py-2"><BillPill state={pillState(row)} title={row.state?.age} /></td>
+                    {row.waiting ? <td colSpan={3} className="px-2 pr-5 py-2 h-14"><Usual row={row} /></td> : <>
                     <td className="px-2 py-2 whitespace-nowrap text-stone-700">{row.bill?.dueDate ? shortDate(row.bill.dueDate, today) : row.bill && <span className="text-stone-400">ไม่ทราบ</span>}</td>
                     <td className="px-2 py-2"><div className="flex flex-wrap gap-1.5"><FileButtons row={row} short /></div></td>
-                    <td className="pl-2 pr-5 py-2"><div className="flex items-center justify-end min-h-[40px]">{paidBtn(row, true)}</div></td>
+                    <td className="pl-2 pr-5 py-2"><div className="flex items-center justify-end min-h-[40px]">{paidBtn(row, true)}</div></td></>}
                   </tr>
                 ))}
               </tbody>
@@ -88,7 +91,7 @@ function MonthSection({ group, open, onToggle, today, onChanged }) {
                     <div key={rowKey(row)} className="px-4 py-3 border-t border-stone-100 text-sm">
                       <div className="flex items-baseline justify-between gap-3"><MeterLabel meter={row.meter} /><div className="text-right"><Amount bill={bill} /><LateFee bill={bill} /></div></div>
                       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                        <div className="grow basis-40 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500"><BillPill state={pillState(row)} />{dates}</div>
+                        <div className="grow basis-40 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500"><BillPill state={pillState(row)} />{dates}<Usual row={row} /></div>
                         {paidBtn(row)}
                       </div>
                       {hasFiles && <div className="mt-2 flex flex-wrap items-center gap-2"><FileButtons row={row} /></div>}
