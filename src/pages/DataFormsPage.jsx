@@ -3,7 +3,7 @@ import { ClipboardList, FileText, Plus, Trash2, Check, Send, ChevronLeft, Chevro
 import { MONTH_NAMES, fmt, fmtMoney } from '../lib/payroll.js';
 import { FIELD_TYPES, COLUMN_TYPES, SOURCES, newKey, normalizeFields, isLedgerTable, answerProgress, isSubmitted, editedAfterSubmit, prevPeriod, nextPeriod, missingItems, periodLabel, LAST_DAY, formOffset, clampDueDay, formDuePeriod, formDueDate, dueRuleLabel, bigChanges, CHANGE_WARN_PCT } from '../lib/dataForms.js';
 import { FieldInput } from '../components/DataFormFields.jsx';
-import { BillPill, PaidButton, pillCls } from '../components/UtilityBills.jsx';
+import { BillPill, PaidButton, PillBody, pillCls } from '../components/UtilityBills.jsx';
 import { BillFiles } from '../components/UtilityBillFiles.jsx';
 import { cellBillState, filesFor, bkkDate, meterName, billPeriodText, shortDate } from '../lib/utilityBills.js';
 import { utilityBills } from '../lib/utilityBillsDb.js';
@@ -68,7 +68,7 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
     const s = billAt(rowKey, m, amount);
     if (!s) return null;
     if (s.code === 'none') return <BillPill state={s} />;
-    return <button type="button" onClick={() => setBillOpen({ rowKey, month: m, amount })} className={`${pillCls(s.code)} hover:opacity-80`} title={s.age}>{s.text}</button>;
+    return <button type="button" onClick={() => setBillOpen({ rowKey, month: m, amount })} className={`${pillCls(s.code)} hover:opacity-80`} title={s.age}><PillBody state={s} /></button>;
   };
   const openBill = billOpen && billAt(billOpen.rowKey, billOpen.month, billOpen.amount);
   // งวดที่ต้องส่งตอนนี้ของฟอร์ม + สถานะ — ใช้แถบเตือนด้านบน (เห็นได้แม้กำลังเปิดดูงวดอื่น)

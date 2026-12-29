@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Receipt, CheckCircle2, Zap, Droplets, ListChecks } from 'lucide-react';
+import { Receipt, CheckCircle2, Zap, Droplets, ListChecks, Check, PencilLine, Undo2 } from 'lucide-react';
 import { fmtMoney } from '../lib/payroll.js';
 import { bkkDate, billKey, billPeriodText, billTotal, filesFor, groupBills, meterName, shortDate } from '../lib/utilityBills.js';
 import { utilityBills } from '../lib/utilityBillsDb.js';
@@ -12,15 +12,17 @@ const PILL = {
   check:   'text-violet-800 bg-violet-50 border-violet-200',
   soon:    'text-orange-800 bg-orange-50 border-orange-200',
   later:   'text-stone-600 bg-stone-100 border-stone-200',
-  paid:    'text-green-800 bg-green-50 border-green-200',
+  paid:    'text-white bg-green-700 border-green-700',
   none:    'text-stone-500 bg-white border-stone-300 border-dashed',
   unknown: 'text-violet-800 bg-violet-50 border-violet-200',
 };
 const HEAD = ['bg-rose-50', 'bg-violet-50', 'bg-orange-50', 'bg-stone-50', 'bg-green-50'];
 const pillCls = (code) => `inline-block text-xs font-semibold leading-tight px-2 py-0.5 rounded-full border whitespace-nowrap ${PILL[code] || PILL.none}`;
-function BillPill({ state }) { return <span className={pillCls(state.code)}>{state.text}</span>; }
+// จ่ายแล้ว = พื้นเขียวทึบ + เครื่องหมายถูก (ดูออกโดยไม่ต้องพึ่งสี)
+const PillBody = ({ state }) => <>{state.code === 'paid' && <Check className="w-3.5 h-3.5 inline -mt-0.5 mr-0.5" strokeWidth={3} aria-hidden="true" />}{state.text}</>;
+function BillPill({ state, title }) { return <span className={pillCls(state.code)} title={title}><PillBody state={state} /></span>; }
 
-// ปุ่ม "จ่ายแล้ว" → เลือกวันที่จ่าย → ยืนยัน · รายการที่คนกดเองยกเลิกได้ · รายการที่ใบเสร็จ/เว็บยืนยันแล้วไม่มีปุ่ม
+// ปุ่ม "บันทึกการจ่าย" → เลือกวันที่จ่าย → ยืนยัน · รายการที่คนกดเองยกเลิกได้ · รายการที่ใบเสร็จ/เว็บยืนยันแล้วไม่มีปุ่ม
 // inRow = อยู่ในแถวตาราง: ตอนเลือกวันที่ให้ทับแถวเดิมบรรทัดเดียว (ช่องแคบ ใส่ไม่พอ) · ช่องตารางต้องเป็น relative
 function PaidButton({ meterId, year, month, bill, onChanged, inRow = false }) {
   const today = bkkDate();
@@ -34,11 +36,12 @@ function PaidButton({ meterId, year, month, bill, onChanged, inRow = false }) {
     if (ok) { setOpen(false); onChanged?.(`${meterId}@${year}-${month}`, paid, date); }
   };
   const btn = 'min-h-[40px] px-3 rounded-lg border text-sm font-medium whitespace-nowrap disabled:opacity-50';
+  const action = `${btn} inline-flex items-center gap-1.5 bg-white border-stone-400 text-stone-800 hover:bg-stone-50`;
   if (bill?.status === 'paid') return bill.checkedSource === 'manual' && bill.undo
-    ? <button type="button" disabled={busy} onClick={() => run(false)} className={`${btn} bg-white border-stone-300 text-stone-700 hover:bg-stone-50`}>ยกเลิก</button> : null;
-  if (!open) return <button type="button" onClick={() => { setDate(today); setOpen(true); }} className={`${btn} bg-white border-stone-300 text-stone-800 hover:bg-stone-50`}>จ่ายแล้ว</button>;
+    ? <button type="button" disabled={busy} onClick={() => run(false)} className={action}><Undo2 className="w-4 h-4" />แก้เป็นยังไม่จ่าย</button> : null;
+  if (!open) return <button type="button" onClick={() => { setDate(today); setOpen(true); }} className={action}><PencilLine className="w-4 h-4" />บันทึกการจ่าย</button>;
   return (
-    <div className={`flex items-center gap-2 ${inRow ? 'absolute inset-y-px left-[60%] right-0 z-10 pr-5 justify-end bg-white whitespace-nowrap' : 'flex-wrap'}`}>
+    <div className={`flex items-center gap-2 ${inRow ? 'absolute inset-y-px left-[59%] right-0 z-10 pr-5 justify-end bg-white whitespace-nowrap' : 'flex-wrap'}`}>
       <label className="text-xs text-stone-500 flex items-center gap-2">จ่ายวันที่
         <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className="min-h-[40px] px-2 rounded-lg border border-stone-300 bg-white text-sm text-stone-800" />
       </label>
@@ -148,4 +151,4 @@ function UtilityBillsCard({ isOwner = false, onOpenAll }) {
   );
 }
 
-export { UtilityBillsCard, PaidButton, BillPill, pillCls };
+export { UtilityBillsCard, PaidButton, BillPill, PillBody, pillCls };
