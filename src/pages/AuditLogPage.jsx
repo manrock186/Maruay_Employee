@@ -11,6 +11,7 @@ const AUDIT_TABLE_LABELS = {
   recurring_task_pools: 'งานเสริมประจำ', advance_pools: 'เบิกเงิน', contractors: 'ช่าง/ผู้รับเหมา',
   contractor_visits: 'ประวัติการมาทำงาน', expense_requests: 'ตั้งเบิก', salary_changes: 'ปรับเงินเดือน',
   user_profiles: 'ผู้ใช้ระบบ',
+  utility_bill_recipients: 'ผู้รับบิลน้ำไฟ', utility_mail_config: 'ตั้งค่าเช็กบิลจากเมล',
 };
 const AUDIT_ACTION = {
   INSERT: { label: 'เพิ่ม', cls: 'bg-emerald-100 text-emerald-800' },

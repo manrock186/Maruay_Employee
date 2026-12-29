@@ -3,6 +3,7 @@ import { Receipt, CheckCircle2, Zap, Droplets } from 'lucide-react';
 import { fmtMoney } from '../lib/payroll.js';
 import { bkkDate, billKey, billPeriodText, billTotal, groupBills, meterName, shortDate } from '../lib/utilityBills.js';
 import { utilityBills } from '../lib/utilityBillsDb.js';
+import { useUtilityMailCheck, CheckButton, CheckResult, lastCheckText } from './UtilityMailCheck.jsx';
 
 // ============ สถานะจ่ายบิลน้ำ-ไฟ: การ์ดในหน้าภาพรวม + ป้าย/ปุ่มที่ใช้ร่วมกับตาราง "ส่งข้อมูล" ============
 const PILL = {
@@ -45,11 +46,13 @@ function PaidButton({ meterId, year, month, bill, onChanged }) {
   );
 }
 
-function UtilityBillsCard() {
+// isOwner → มีปุ่มเช็กบิลจากเมลทันที (อ่านกล่องเมลของเจ้าของ ผู้จัดการจึงไม่เห็นปุ่ม)
+function UtilityBillsCard({ isOwner = false }) {
   const [data, setData] = useState(undefined); // undefined = กำลังโหลด · null = อ่านไม่ได้
   const [justPaid, setJustPaid] = useState(() => new Set());
   const [paidCache, setPaidCache] = useState({}); // บิลเดือนเก่าที่เพิ่งกดจ่าย จะไม่อยู่ในผลโหลดรอบใหม่ → เก็บไว้ให้ยกเลิกได้
   const [reload, setReload] = useState(0);
+  const check = useUtilityMailCheck(isOwner, () => setReload((n) => n + 1));
   const today = bkkDate();
   const [year, month] = today.split('-').map(Number);
   useEffect(() => {
@@ -78,10 +81,14 @@ function UtilityBillsCard() {
   const tiles = [['เลยกำหนด', counts.over, 'text-rose-700'], ['รอเช็กสถานะ', counts.check, 'text-violet-700'], ['ครบใน 7 วัน', counts.soon, 'text-orange-700']];
   return (
     <section className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between gap-2">
-        <h2 className="font-semibold flex items-center gap-2 text-stone-800"><Receipt className="w-5 h-5" />บิลน้ำไฟที่ยังไม่จ่าย</h2>
-        <span className="text-sm text-stone-500 whitespace-nowrap">{view.sites.length + view.clear.length} แห่ง</span>
+      <div className="px-5 py-3.5 border-b border-stone-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div>
+          <h2 className="font-semibold flex items-center gap-2 text-stone-800"><Receipt className="w-5 h-5" />บิลน้ำไฟที่ยังไม่จ่าย</h2>
+          {isOwner && lastCheckText(check) && <p className="text-xs text-stone-500 mt-0.5">{lastCheckText(check)}</p>}
+        </div>
+        {isOwner && check.state ? <CheckButton check={check} /> : <span className="text-sm text-stone-500 whitespace-nowrap">{view.sites.length + view.clear.length} แห่ง</span>}
       </div>
+      {isOwner && <CheckResult result={check.result} />}
       <div className="grid grid-cols-3 divide-x divide-stone-100">
         {tiles.map(([label, c, cls]) => (
           <div key={label} className="px-3 md:px-5 py-3">

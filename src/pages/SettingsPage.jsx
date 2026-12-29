@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Calendar, Save, CheckCircle2, BellRing, CalendarOff, Plus, Trash2 } from 'lucide-react';
 import { WEEKDAY_LABELS, parseISODate } from '../lib/holidays.js';
 import { FormField, PageHeader } from '../ui/index.jsx';
+import { UtilityMailSettings } from '../components/UtilityMailSettings.jsx';
 
 // ============ SETTINGS PAGE ============
 function SettingsPage({ expiryWarnMonths, birthdayNotify, birthdayWarnDays, publicHolidays = [], ops, onSaved, onSavedBirthday }) {
@@ -108,6 +109,8 @@ function SettingsPage({ expiryWarnMonths, birthdayNotify, birthdayWarnDays, publ
         </div>
 
         <p className="text-xs text-stone-400">หมายเหตุ: การแจ้งเตือนจะอัปเดตเมื่อเจ้าของระบบเปิดแอป (ระบบ generate ฝั่งเจ้าของ) — ค่าที่ตั้งมีผลกับทั้งระบบทันทีหลังบันทึก</p>
+
+        <UtilityMailSettings />
 
         <PublicHolidaySettings publicHolidays={publicHolidays} ops={ops} />
       </div>
