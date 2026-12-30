@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { billOverview, usualArrival } from './utilityOverview.js';
+import { billOverview, thisMonthFilter, usualArrival } from './utilityOverview.js';
 
 const today = '2026-12-29';
 const M = [
@@ -21,6 +21,28 @@ describe('หน้ารวมบิลน้ำไฟ', () => {
     expect([v.sites, v.years]).toEqual([['ที่ 1', 'ที่ 2'], [2026, 2025]]);
     expect(v.totals.all).toEqual({ n: 5, total: 477.35, electric: 457.15, water: 20.2 });
     expect([v.totals.unpaid.n, v.totals.unpaid.total, v.totals.paid.n]).toEqual([2, 400.15, 3]);
+  });
+  it('เปิดหน้ามาที่เดือนปัจจุบัน · ขึ้นปีใหม่ยังเลือกปีใหม่ได้ และบิลค้างเดือนก่อนกลับมาเมื่อดูทุกเดือน', () => {
+    expect(thisMonthFilter(today)).toEqual({ year: 2026, month: 12 });
+    expect(view(thisMonthFilter(today)).months.map((m) => m.key)).toEqual(['2026-12']);
+    const jan = '2027-01-01';
+    const v = view({ ...thisMonthFilter(jan), today: jan });
+    expect([v.months.map((m) => m.key), v.months[0].waiting, v.totals.all.n, v.years[0]]).toEqual([['2027-1'], 3, 0, 2027]);
+    expect(view({ today: jan }).totals.unpaid.n).toBe(2);
+  });
+  it('บิลค้างเดือนก่อน: เฉพาะเดือนที่เก่ากว่าที่เลือก ตามสถานที่ ไม่ซ้ำกับรายการ ไม่รวมในยอดของเดือนที่เลือก', () => {
+    const keys = (v) => v.older.groups.flatMap((s) => s.rows.map((r) => `${r.meter.id}@${r.bill.periodYear}-${r.bill.periodMonth}`));
+    const jan = { year: 2027, month: 1, today: '2027-01-01' };
+    const v = view(jan);
+    expect([keys(v), v.older.n, v.older.total, v.older.over]).toEqual([['a@2026-12', 'b@2026-11'], 2, 400.15, 0]);
+    expect([v.totals.unpaid.n, view({ ...jan, status: 'paid' }).older.n]).toEqual([0, 2]);
+    expect([keys(view({ ...jan, site: 'ที่ 2' })), keys(view({ year: 2027, today: '2027-01-01' }))]).toEqual([['b@2026-11'], ['a@2026-12', 'b@2026-11']]);
+    expect(view({ ...jan, today: '2027-01-01' }).older.groups.map((g) => [g.year, g.month, g.site])).toEqual([[2026, 12, 'ที่ 1'], [2026, 11, 'ที่ 2']]);
+    // เลือกเดือนที่ค้างเอง / ล้างตัวกรอง → อยู่ในรายการแล้ว การ์ดต้องไม่มีใบเดิม
+    expect([keys(view({ year: 2026, month: 12 })), keys(view({ year: 2026, month: 11 })), keys(view({ year: 2026 })), keys(view()), keys(view({ month: 1 }))]).toEqual([['b@2026-11'], [], [], [], []]);
+    // เพิ่งกดจ่าย: แถวยังอยู่ให้ยกเลิก แต่ไม่นับเป็นค้าง
+    const paid = billOverview(M, bills.map((b) => (b.meterId === 'b' && b.status === 'unpaid' ? { ...b, status: 'paid' } : b)), null, { ...jan, keep: new Set(['b@2026-11']) });
+    expect([keys(paid), paid.older.n, paid.older.total]).toEqual([['a@2026-12', 'b@2026-11'], 1, 100.1]);
   });
   it('กรองปี เดือน สถานที่ แล้วยอดรวมเปลี่ยนตาม', () => {
     expect(view({ year: 2025 }).totals.all).toMatchObject({ n: 1, total: 7 });
