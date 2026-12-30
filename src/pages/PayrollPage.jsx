@@ -220,10 +220,6 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
     return p && p.status !== 'finalized' && roomFeeDiffers(roomRentMap[e.id], p.roomFee);
   }).length, [allEmployees, payrollByEmp, roomRentMap]);
 
-  if (!activeBusinessId) return (
-    <div className="h-full overflow-auto"><PageHeader title="เงินเดือน" /><div className="p-4 md:p-8"><EmptyState icon={Wallet} title="เลือกธุรกิจที่จะดูก่อน" description="เงินเดือนคำนวณแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
-  );
-
   const bizName = businesses.find((b) => b.id === activeBusinessId)?.name;
   const business = businesses.find((b) => b.id === activeBusinessId);
   const yearOptions = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2];
@@ -286,6 +282,11 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [editingEmp, showPrintSlips]);
+
+  // ต้องอยู่หลัง hook ทุกตัว — เคยอยู่ข้างบน ทำให้หน้าพังตอนสลับไป "ทุกธุรกิจ" ระหว่างเปิดหน้านี้
+  if (!activeBusinessId) return (
+    <div className="h-full overflow-auto"><PageHeader title="เงินเดือน" /><div className="p-4 md:p-8"><EmptyState icon={Wallet} title="เลือกธุรกิจที่จะดูก่อน" description="เงินเดือนคำนวณแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
+  );
 
   const printReport = () => {
     printPayrollRegister({

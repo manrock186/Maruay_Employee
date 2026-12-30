@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Users, Building2, MapPin, LogOut, Plus, Edit2, Trash2, Search, X, UserCircle, Shield, Camera, Calendar, Phone, Mail, AlertCircle, CheckCircle2, Award, Clock, CreditCard, FileText, Paperclip, Wallet, TrendingUp, TrendingDown, Hash, ShieldCheck, CalendarOff, Briefcase, Cake, Siren, IdCard, StickyNote } from 'lucide-react';
+import { Users, Building2, MapPin, LogOut, Plus, Edit2, Trash2, Search, X, UserCircle, Shield, Camera, Calendar, Phone, Mail, AlertCircle, CheckCircle2, Award, Clock, CreditCard, FileText, Paperclip, Wallet, TrendingUp, TrendingDown, Hash, ShieldCheck, CalendarOff, Briefcase, Cake, Siren, Contact, StickyNote } from 'lucide-react';
 import { hasSalarySplit, businessPositionId, businessBaseSalary } from '../lib/business.js';
 import { dispName, NATIONALITIES, natLabel, natFlag, isForeign, RESIGN_REASONS, resignLabel, isActive, SALARY_REASONS, salaryReasonLabel } from '../lib/format.js';
 import { WEEKDAY_LABELS, monthlyHolidayQuota, holidayQuotaHint, holidaySchemeLabel } from '../lib/holidays.js';
@@ -583,7 +583,7 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
               {/* ปุ่มลัด (มือถือ/จอพับ) */}
               <div className="md:hidden mt-4 flex gap-2 empty:hidden">
                 {employee.phone && !resigned && <IconAction icon={Phone} label="โทร" href={`tel:${employee.phone.replace(/[^0-9+]/g, '')}`} />}
-                {canResign && <IconAction icon={IdCard} label="บัตร" onClick={() => setShowCard(true)} />}
+                {canResign && <IconAction icon={Contact} label="บัตร" onClick={() => setShowCard(true)} />}
                 {canRaise && !resigned && <IconAction icon={TrendingUp} label="ปรับเงิน" onClick={onRaise} />}
               </div>
               {resigned && (

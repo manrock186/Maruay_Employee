@@ -137,6 +137,8 @@ src/
   lib/         logic ล้วน ไม่มี JSX · ไม่มี circular
     format · probation · business · holidays · pools · payroll · print · storage · push · order · hooks · commission · dataForms
     (payroll → holidays → probation · business → probation · commission/dataForms ไม่ import ใคร)
+  ui/stack.jsx    การ์ดซ้อนกางพับ ป้ายสถานะ ไอคอนมีพื้นสี วงแหวน — หน้าใหม่ใช้ชุดนี้
+  test/           payrollAccess.test.js = กันเรื่องเงินเดือนหลุดเวลาแก้หน้าตา/เมนู (ฐานข้อมูลจำลอง fakeDb.js)
   ui/index.jsx    Modal, FormField, FormActions, EmptyState, PageHeader, LoadingScreen,
                   PageLoading, Avatar, PillRadio, InfoItem, DetailBlock, EditorRow
   components/     ErrorBoundary, PushToggle, AuthScreen, PendingScreen, NotificationBell,
