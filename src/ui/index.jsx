@@ -15,7 +15,7 @@ function LoadingScreen({ msg = 'กำลังโหลด...' }) {
 function PageHeader({ title, subtitle, hint, children }) {
   return (
     <div className="bg-white border-b border-stone-200 px-4 sm:px-8 py-3 sm:py-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <div className="min-w-0 flex-1 basis-[55%] sm:basis-auto">
+      <div className="min-w-0 flex-1 basis-[40%] sm:basis-auto">
         <h1 className="text-2xl sm:text-3xl font-bold text-stone-800 leading-snug">{title}</h1>
         {subtitle && <p className="text-sm text-stone-500 mt-0.5">{subtitle}</p>}
         {hint && <p className="hidden lg:block text-sm text-stone-500 mt-0.5">{hint}</p>}

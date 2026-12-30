@@ -342,23 +342,6 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
               <button onClick={recalcSso} disabled={ssoBusy} className="mt-3 w-full md:w-auto min-h-[48px] px-4 bg-emerald-900 disabled:opacity-50 text-white rounded-lg text-sm font-semibold">{ssoBusy ? 'กำลังคำนวณ...' : 'คำนวณใหม่'}</button>
             </StackSection>
           )}
-          {(!ssoLive || finalizedSsoMismatch > 0) && (
-            <StackSection icon={ShieldCheck} title="หมายเหตุประกันสังคม">
-              <div className="space-y-2 text-sm text-stone-700">
-                {!ssoLive && <p>งวดก่อน ต.ค. 2569 ระบบไม่แก้ยอดประกันสังคมย้อนหลัง (ส่วนที่หักขาด บริษัทรับเอง)</p>}
-                {finalizedSsoMismatch > 0 && <p>งวดที่ปิดแล้ว {finalizedSsoMismatch} คน ยอดไม่ตรงสูตรปัจจุบัน ระบบไม่แก้ให้เอง (ปลดล็อกในหน้าแก้รายคนถ้าต้องการแก้)</p>}
-              </div>
-            </StackSection>
-          )}
-          {mode === 'quick' && guestCandidates.length > 0 && (
-            <StackSection icon={UserPlus} title="เพิ่มคนต่างธุรกิจ">
-              <select value="" aria-label="เพิ่มพนักงานต่างธุรกิจ" onChange={(e) => addGuest(e.target.value)} className="w-full md:w-auto min-h-[44px] px-3 border border-stone-300 rounded-lg bg-white text-sm">
-                <option value="">เลือกคน</option>
-                {guestCandidates.map((e) => <option key={e.id} value={e.id}>{homeOf(e)} · #{e.employeeNumber} {dispName(e)}</option>)}
-              </select>
-              <p className="mt-2 text-sm text-stone-600">ใช้กับงานเสริมไม่ประจำ เพิ่มแล้วใส่งานเสริมในแถวของเขา แล้วกดบันทึก</p>
-            </StackSection>
-          )}
         </div>
         {loading || ssoData.loading ? (
           <div className="text-center py-16 text-stone-400">กำลังโหลด...</div>
@@ -439,6 +422,26 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
             })}
           </div>
         )}
+        {/* เรื่องไม่ด่วน อยู่ท้ายหน้า */}
+        <div className="mt-4 space-y-3 empty:hidden">
+          {(!ssoLive || finalizedSsoMismatch > 0) && (
+            <StackSection icon={ShieldCheck} title="หมายเหตุประกันสังคม">
+              <div className="space-y-2 text-sm text-stone-700">
+                {!ssoLive && <p>งวดก่อน ต.ค. 2569 ระบบไม่แก้ยอดประกันสังคมย้อนหลัง (ส่วนที่หักขาด บริษัทรับเอง)</p>}
+                {finalizedSsoMismatch > 0 && <p>งวดที่ปิดแล้ว {finalizedSsoMismatch} คน ยอดไม่ตรงสูตรปัจจุบัน ระบบไม่แก้ให้เอง (ปลดล็อกในหน้าแก้รายคนถ้าต้องการแก้)</p>}
+              </div>
+            </StackSection>
+          )}
+          {mode === 'quick' && guestCandidates.length > 0 && (
+            <StackSection icon={UserPlus} title="เพิ่มคนต่างธุรกิจ">
+              <select value="" aria-label="เพิ่มพนักงานต่างธุรกิจ" onChange={(e) => addGuest(e.target.value)} className="w-full md:w-auto min-h-[44px] px-3 border border-stone-300 rounded-lg bg-white text-sm">
+                <option value="">เลือกคน</option>
+                {guestCandidates.map((e) => <option key={e.id} value={e.id}>{homeOf(e)} · #{e.employeeNumber} {dispName(e)}</option>)}
+              </select>
+              <p className="mt-2 text-sm text-stone-600">ใช้กับงานเสริมไม่ประจำ เพิ่มแล้วใส่งานเสริมในแถวของเขา แล้วกดบันทึก</p>
+            </StackSection>
+          )}
+        </div>
       </div>
 
       {editingEmp && (

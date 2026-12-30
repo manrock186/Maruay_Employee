@@ -266,7 +266,7 @@ function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs
               <CalendarClock className="w-10 h-10 text-yellow-400 shrink-0" aria-hidden="true" />
               <div>
                 <div className="text-sm whitespace-nowrap text-emerald-100">เงินเดือน {MONTH_NAMES[curM - 1]}</div>
-                <div className="text-3xl font-bold leading-tight">{paydayText}</div>
+                <div className="mt-1 text-3xl font-bold leading-normal">{paydayText}</div>
               </div>
             </div>
             <div className="flex gap-3 w-full sm:w-auto">
@@ -291,7 +291,7 @@ function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs
                 <CalendarClock className="w-10 h-10 shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
                   <h2 className="text-base font-semibold leading-snug">{r.form.name}</h2>
-                  <div className="text-3xl font-bold leading-tight">{dueShort(r.late)}</div>
+                  <div className="text-3xl font-bold leading-normal">{dueShort(r.late)}</div>
                 </div>
               </div>
               <button type="button" onClick={() => setView('myforms')} className="mt-4 w-full min-h-[60px] flex items-center justify-center gap-3 px-6 rounded-xl bg-white text-stone-900 text-xl font-bold hover:bg-stone-50">
