@@ -3,13 +3,13 @@
 @tailwind utilities;
 
 /* ============ ขนาดตัวหนังสือ (ใช้ผ่าน text-2xs / text-xs / text-sm ใน tailwind.config.js) ============ */
-/* มือถือถือไกลตากว่าและอ่านกลางแจ้ง → ใหญ่กว่าจอคอม */
+/* มือถือ รวมจอพับที่กางออกและแท็บเล็ต → ใหญ่กว่าจอคอม */
 :root {
   --fs-2xs: 0.8125rem; --lh-2xs: 1.25rem;  /* 13px */
   --fs-xs: 0.875rem;   --lh-xs: 1.4rem;    /* 14px */
   --fs-sm: 1rem;       --lh-sm: 1.6rem;    /* 16px */
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   :root {
     --fs-2xs: 0.75rem;   --lh-2xs: 1.1rem;   /* 12px */
     --fs-xs: 0.8125rem;  --lh-xs: 1.25rem;   /* 13px */
@@ -36,8 +36,8 @@ h3 { font-size: 1.0625rem; line-height: 1.6rem; }
 /* สูงเท่าจอจริง: 100vh บนมือถือยาวเลยแถบที่อยู่ของเบราว์เซอร์ ทำให้แถบเมนูล่างตกขอบ → ใช้ dvh ถ้ารองรับ */
 .h-app { height: 100vh; height: 100dvh; }
 
-/* มือถือ: ช่องกรอกสูงพอให้แตะถูก */
-@media (max-width: 767px) {
+/* จอสัมผัส (มือถือ จอพับ แท็บเล็ต): ช่องกรอกสูงพอให้แตะถูก */
+@media (max-width: 1023px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select { min-height: 44px; }
   input[type="checkbox"], input[type="radio"] { width: 1.375rem; height: 1.375rem; flex-shrink: 0; }
 }
