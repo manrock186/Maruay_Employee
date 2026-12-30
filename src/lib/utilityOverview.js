@@ -73,7 +73,9 @@ function usualArrival(meter, bills, files, year, month, today = bkkDate()) {
 
 // filter: year/month (0 = ทั้งหมด) · site ('' = ทุกที่) · status 'all' | 'unpaid' | 'paid'
 // keep: Set ของ billKey ที่เพิ่งกดจ่ายในหน้านี้ → ยังโชว์ในตัวกรอง "ยังไม่จ่าย" ให้กดยกเลิกได้
-// → { sites, years, totals: { all, unpaid, paid }, months: [{ key, year, month, sites: [{ site, rows, sum }], sum, unpaid, waiting }], loose }
+// older: บิลค้างของเดือนที่เก่ากว่าเดือน/ปีที่เลือก (ตามสถานที่ที่เลือก ไม่ขึ้นกับ status) → หน้าจอโชว์เป็นการ์ดแยก ไม่รวมใน totals และไม่ซ้ำกับ months
+//        ไม่ได้เลือกปี = months มีครบทุกเดือนแล้ว จึงว่าง · n/total/over นับเฉพาะที่ยังไม่จ่าย (ที่เพิ่งกดจ่ายยังโชว์แถวไว้ให้ยกเลิกได้)
+// → { sites, years, older: { groups: [{ key, year, month, site, rows, sum }], n, total, over }, totals: { all, unpaid, paid }, months: [{ key, year, month, sites: [{ site, rows, sum }], sum, unpaid, waiting }], loose }
 // totals ไม่ขึ้นกับ status (ใช้เป็นปุ่มเลือกสถานะ) · months คือรายการที่โชว์จริง เดือนใหม่ก่อน
 function billOverview(meters, bills, files, { year = 0, month = 0, site = '', status = 'all', keep = new Set(), today = bkkDate() } = {}) {
   const { sites, list } = orderMeters(meters);
@@ -120,9 +122,20 @@ function billOverview(meters, bills, files, { year = 0, month = 0, site = '', st
     };
   }).filter((g) => g.sites.length);
 
+  const from = year ? year * 100 + (month || 1) : 0;
+  const kept = (b) => b.status !== 'paid' || keep.has(billKey(b));
+  const oldGroups = periods.filter((p) => p < from).flatMap((p) => {
+    const y = Math.floor(p / 100), m = p % 100;
+    const rows = mine.map((meter) => ({ meter, bill: billOf.get(billKey({ meterId: meter.id, periodYear: y, periodMonth: m })) })).filter((r) => r.bill && kept(r.bill))
+      .map((r) => ({ ...r, files: filesFor(dated, r.meter.id, y, m), state: billState(r.bill, today) }));
+    return sites.map((site) => { const own = rows.filter((r) => r.meter.site === site); return { key: `${p}-${site}`, year: y, month: m, site, rows: own, sum: sumBills(own.filter(isUnpaid)) }; }).filter((g) => g.rows.length);
+  });
+  const oldDue = oldGroups.flatMap((g) => g.rows).filter(isUnpaid);
+  const older = { groups: oldGroups, n: oldDue.length, total: sumBills(oldDue).total, over: oldDue.filter((r) => r.state.code === 'over').length };
+
   const byId = new Map(mine.map((x) => [x.id, x]));
   return {
-    sites, years, months,
+    sites, years, months, older,
     totals: { all: sumBills(all), unpaid: sumBills(all.filter(isUnpaid)), paid: sumBills(all.filter(isPaid)) },
     loose: status === 'all' && !month ? loose.filter((f) => byId.has(f.meterId) && (!year || looseYear(f) === year)).map((file) => ({ meter: byId.get(file.meterId), file })) : [],
   };
