@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Droplets, Phone, Plus, Tag, Trash2, Wifi, Zap } from 'lucide-react';
 import { fmtMoney } from '../lib/payroll.js';
+import { useIsMobile } from '../lib/hooks.js';
+import { StackCard, StatusChip } from '../ui/index.jsx';
 import { isDynamicTable, isLedgerTable, rowGroups, resolvePlaceholder, MONTH_TH, tableShapeMismatch, tableRows, tableColumnTotals, isBlank, changeVsPrev, CHANGE_WARN_PCT } from '../lib/dataForms.js';
 
 // ============ ช่องกรอกของแบบฟอร์มข้อมูล (ใช้ร่วมกันหน้า "ส่งข้อมูล" และหน้าคอม) ============
 const inputCls = 'w-full px-3 py-2 border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-100 disabled:text-stone-500';
-const cellCls = 'w-full min-w-[7rem] px-2 py-1.5 border border-stone-200 rounded-md text-sm text-right focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-50';
+const cellCls = 'w-full md:min-w-[7rem] px-2 py-1.5 border border-stone-300 rounded-md text-sm text-right focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-50';
 // ค่าของเดือนก่อนไว้ดูเทียบ — จัดรูปเงินเฉพาะช่องตัวเลข (ข้อความอย่างเลขมิเตอร์/เบอร์โทรไม่ใช่เงิน)
 const prevHint = (v, type) => (isBlank(v) ? '' : `เดือนก่อน ${type === 'number' ? fmtMoney(v) : String(v)}`);
 
@@ -14,8 +16,8 @@ const warnCls = '!border-orange-500 !bg-orange-50 ring-1 ring-orange-400';
 function ChangeWarn({ w, compact }) {
   if (!w) return null;
   return (
-    <p className={`text-orange-700 ${compact ? 'text-[11px] mt-0.5 text-right leading-tight' : 'text-xs mt-1'}`}>
-      ⚠ {w.pct > 0 ? 'มากกว่า' : 'น้อยกว่า'}เดือนก่อน {Math.abs(w.pct)}%{compact ? '' : ` (เดือนก่อน ${fmtMoney(w.prev)})`} — ตรวจจำนวนศูนย์อีกครั้ง
+    <p className={`flex items-center gap-1 text-orange-800 ${compact ? 'text-2xs mt-0.5 justify-end leading-tight' : 'text-xs mt-1'}`}>
+      <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />{w.pct > 0 ? 'มากกว่า' : 'น้อยกว่า'}เดือนก่อน {Math.abs(w.pct)}%{compact ? '' : ` (${fmtMoney(w.prev)})`}
     </p>
   );
 }
@@ -42,6 +44,13 @@ function groupTone(name, index = 0) {
   if (/เน็ต|เน็ท|internet|wifi/i.test(n)) return TONES.violet;
   if (/โทร|phone/i.test(n)) return TONES.rose;
   return TONES[TONE_ORDER[(index + 4) % TONE_ORDER.length]];
+}
+
+// ไอคอนและสีของการ์ดกลุ่ม (ไฟ = เหลือง น้ำ = ฟ้า เหมือนหน้าบิล)
+function GroupIcon({ name }) {
+  const n = String(name || '');
+  const [Icon, cls] = /ไฟ|elec/i.test(n) ? [Zap, 'bg-yellow-100 text-yellow-700'] : /น้ำ|water/i.test(n) ? [Droplets, 'bg-sky-100 text-sky-700'] : /เน็ต|เน็ท|internet|wifi/i.test(n) ? [Wifi, 'bg-stone-100 text-stone-700'] : /โทร|phone/i.test(n) ? [Phone, 'bg-stone-100 text-stone-700'] : [Tag, 'bg-stone-100 text-stone-700'];
+  return <span aria-hidden="true" className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${cls}`}><Icon className="w-6 h-6" /></span>;
 }
 
 // period = { year, month } ของงวดที่กำลังกรอก · ledgerView: 'year' (ตารางทั้งปีแบบ Excel) | 'month' (รายการเป็นแถว)
@@ -108,14 +117,15 @@ function MoneyInput({ value, onChange, className, ...rest }) {
 }
 
 // เซลล์กรอกของตาราง (ใช้ทั้งแบบรายการเป็นแถว และแบบทั้งปี)
-function CellInput({ col, value, onChange, placeholder, title, disabled, compact, warn }) {
+function CellInput({ col, label, value, onChange, placeholder, title, disabled, compact, warn }) {
   const base = `${compact ? 'w-full min-w-[6.5rem] px-2 py-1 bg-white border border-stone-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-50' : cellCls}${warn ? ` ${warnCls}` : ''}`;
-  if (col.type === 'number') return <MoneyInput value={value} onChange={onChange} disabled={disabled} placeholder={placeholder && placeholder !== '0' ? fmtComma(placeholder) : '0'} title={title} className={`${base} text-right tabular-nums`} />;
-  return <input type="text" value={value ?? ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} placeholder={placeholder || ''} title={title} className={`${base} text-left`} />;
+  if (col.type === 'number') return <MoneyInput value={value} onChange={onChange} disabled={disabled} placeholder={placeholder && placeholder !== '0' ? fmtComma(placeholder) : '0'} title={title} aria-label={label} className={`${base} text-right tabular-nums`} />;
+  return <input type="text" value={value ?? ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} placeholder={placeholder || ''} title={title} aria-label={label} className={`${base} text-left`} />;
 }
 
 // ตาราง "รายการเป็นแถว": แถวคงที่ (field.rows — มีหัวกลุ่มถ้าตั้ง group) หรือเพิ่มแถวเอง (rows ว่าง → value เป็น array)
 function TableInput({ field, value, onChange, prevValue, disabled, period, cellExtra }) {
+  const isMobile = useIsMobile(1023);
   const dynamic = isDynamicTable(field);
   const cols = field.columns || [];
   const rows = tableRows(field, value);
@@ -124,6 +134,16 @@ function TableInput({ field, value, onChange, prevValue, disabled, period, cellE
   const totals = tableColumnTotals(field, value);
   const hasNumber = cols.some((c) => c.type === 'number');
   const grouped = !dynamic && rowGroups(field).some(Boolean);
+  const numCols = cols.filter((c) => c.type === 'number');
+  const textCols = cols.filter((c) => c.type !== 'number');
+  // แถวนี้กรอกแล้วหรือยัง (มีช่องตัวเลข = ดูที่ตัวเลข)
+  const rowFilled = (r) => (numCols.length ? numCols : cols).every((c) => !isBlank(r.cells[c.key]));
+  // มือถือ: กลุ่มละการ์ด กางกลุ่มแรกที่ยังกรอกไม่ครบไว้ให้ (คิดครั้งเดียวตอนเปิด ไม่ให้หุบเองตอนกำลังพิมพ์)
+  const [openGroups, setOpenGroups] = useState(() => {
+    const first = grouped ? rowGroups(field).find((g) => rows.some((r) => (r.group || '') === (g || '') && !rowFilled(r))) : undefined;
+    return first === undefined ? {} : { [first || '']: true };
+  });
+  const [openText, setOpenText] = useState({}); // แถวไหนกางช่องข้อความ (เช่น รอบบิล) อยู่
 
   const setCell = (rowKey, colKey, v) => {
     if (dynamic) {
@@ -141,6 +161,83 @@ function TableInput({ field, value, onChange, prevValue, disabled, period, cellE
 
   if (!cols.length) return <p className="text-xs text-stone-400">ตารางนี้ยังไม่ได้กำหนดคอลัมน์ — แจ้งเจ้าของระบบ</p>;
   let lastGroup = null;
+  // ค่าที่ช่องหนึ่งใช้แสดง (ใช้ทั้งแบบตารางและแบบการ์ดบนมือถือ)
+  const cellInfo = (r, c) => {
+    const pv = dynamic ? undefined : prevCell(r.key, c.key);
+    // ช่องข้อความที่ตั้งค่าจางไว้ (เช่น รอบเดือน = {month}) ใช้ค่าจางนั้น ไม่เอาข้อความเดือนก่อนมาโชว์ให้สับสน
+    const ph = c.type === 'number' ? (isBlank(pv) ? '0' : String(pv)) : (c.placeholder ? resolvePlaceholder(c.placeholder, period) : (isBlank(pv) ? '' : String(pv)));
+    const w = c.type === 'number' && !dynamic ? changeVsPrev(r.cells[c.key], pv) : null;
+    const title = isBlank(pv) ? '' : `เดือนก่อน ${c.type === 'number' ? fmtMoney(pv) : pv}${w ? ` · ต่างกันเกิน ${CHANGE_WARN_PCT}%` : ''}`;
+    return { ph, w, title };
+  };
+
+  // มือถือ: ชื่อรายการ + ช่องตัวเลขอยู่บรรทัดเดียวกัน · ช่องข้อความพับไว้ (มีค่าแล้ว = กางให้) · ไม่ต้องเลื่อนตารางไปทางขวา
+  if (isMobile) {
+    const input = (r, i, c, showLabel) => {
+      const { ph, w, title } = cellInfo(r, c);
+      return (
+        <div key={c.key} className="min-w-0">
+          {showLabel && <div className="text-xs text-stone-600 mb-0.5">{c.label || c.key}</div>}
+          <CellInput col={c} label={`${dynamic ? `แถวที่ ${i + 1}` : r.label} ${c.label || ''}`} value={r.cells[c.key]} onChange={(v) => setCell(r.key, c.key, v)} disabled={disabled} placeholder={ph} warn={!!w} title={title} />
+          <ChangeWarn w={w} compact />
+          {cellExtra && period && c.type === 'number' && !dynamic && <div className="mt-1 flex justify-end">{cellExtra(r.key, period.month, r.cells[c.key])}</div>}
+        </div>
+      );
+    };
+    const row = (r, i) => {
+      const oneLine = !dynamic && numCols.length === 1;
+      const textOpen = openText[r.key] ?? textCols.some((c) => !isBlank(r.cells[c.key]));
+      return (
+        <div key={r.key} className="px-4 py-3 border-t border-stone-200 first:border-t-0">
+          <div className={oneLine ? 'grid grid-cols-[1fr_9.5rem] items-start gap-3' : 'flex items-center justify-between gap-2 mb-1.5'}>
+            <div className={`min-w-0 ${oneLine ? 'pt-1.5' : ''}`}>
+              <div className="font-medium leading-snug text-stone-800">{dynamic ? i + 1 : r.label}</div>
+              {r.sub && <div className="text-xs text-stone-500">{r.sub}</div>}
+              {oneLine && textCols.length > 0 && !textOpen && <button type="button" onClick={() => setOpenText((o) => ({ ...o, [r.key]: true }))} className="min-h-[36px] pr-3 inline-flex items-center gap-1 text-xs font-medium text-emerald-800"><Plus className="w-4 h-4" aria-hidden="true" />{textCols.map((c) => c.label || c.key).join(' ')}</button>}
+            </div>
+            {oneLine && input(r, i, numCols[0], false)}
+            {dynamic && !disabled && <button type="button" onClick={() => rmRow(i)} aria-label={`ลบแถวที่ ${i + 1}`} className="w-11 h-11 -my-2 -mr-2 shrink-0 flex items-center justify-center text-red-700 rounded-lg"><Trash2 className="w-5 h-5" /></button>}
+          </div>
+          {oneLine ? textOpen && textCols.length > 0 && <div className={`mt-2 grid gap-2 ${textCols.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>{textCols.map((c) => input(r, i, c, true))}</div>
+            : <div className={`grid gap-2 ${cols.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>{cols.map((c) => input(r, i, c, true))}</div>}
+        </div>
+      );
+    };
+    const sum = hasNumber && (
+      <div className="px-4 py-3 border-t border-stone-300 bg-stone-50 space-y-1">
+        {numCols.map((c) => <div key={c.key} className="flex items-baseline justify-between gap-3"><span className="text-sm text-stone-600">รวม{numCols.length > 1 ? ` ${c.label}` : ''}</span><b className="text-lg tabular-nums text-stone-900">{fmtMoney(totals[c.key] || 0)}</b></div>)}
+      </div>
+    );
+    const mismatch = tableShapeMismatch(field, value) && <p className="px-4 py-2 text-sm text-yellow-950 bg-yellow-100">ตารางถูกเปลี่ยนหลังกรอก ข้อมูลเดิมแสดงไม่ได้ กรอกใหม่</p>;
+    if (grouped) return (
+      <div className="space-y-3">
+        {mismatch}
+        {rowGroups(field).map((g) => {
+          const key = g || '';
+          const list = rows.filter((r) => (r.group || '') === key);
+          const done = list.filter(rowFilled).length;
+          const warns = list.reduce((n, r) => n + numCols.filter((c) => cellInfo(r, c).w).length, 0);
+          return (
+            <StackCard key={key || '_'} lead={<GroupIcon name={g} />} title={g || 'อื่น ๆ'} open={!!openGroups[key]} onToggle={() => setOpenGroups((o) => ({ ...o, [key]: !o[key] }))}
+              chips={<><StatusChip tone={done === list.length ? 'done' : 'wait'}>{done}/{list.length}</StatusChip>{warns > 0 && <StatusChip tone="soon" icon={AlertTriangle} label="ช่อง ต่างจากเดือนก่อนมาก">{warns}</StatusChip>}</>}>
+              {list.map((r) => row(r, rows.indexOf(r)))}
+            </StackCard>
+          );
+        })}
+        {sum && <div className="rounded-2xl border border-stone-300 bg-white overflow-hidden">{sum}</div>}
+      </div>
+    );
+    return (
+      <div className="rounded-2xl border border-stone-300 bg-white overflow-hidden">
+        {mismatch}
+        {rows.length === 0 && dynamic && <p className="px-4 py-4 text-sm text-stone-600 text-center">ยังไม่มีแถว</p>}
+        {rows.map(row)}
+        {dynamic && !disabled && <button type="button" onClick={addRow} className="w-full min-h-[48px] flex items-center justify-center gap-1.5 border-t border-stone-200 text-sm font-medium text-emerald-800"><Plus className="w-5 h-5" />เพิ่มแถว</button>}
+        {sum}
+      </div>
+    );
+  }
+
   return (
     <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
       {tableShapeMismatch(field, value) && <p className="text-xs text-amber-700 bg-amber-50 px-3 py-1.5 border-b border-amber-100">รูปแบบตารางถูกเปลี่ยนหลังจากกรอกไว้ — ข้อมูลเดิมของช่องนี้แสดงไม่ได้ กรอกใหม่ตามตารางปัจจุบัน</p>}
@@ -162,16 +259,12 @@ function TableInput({ field, value, onChange, prevValue, disabled, period, cellE
               <React.Fragment key={r.key}>
                 {groupHead != null && <tr><td colSpan={cols.length + 1} className={`px-3 py-1 text-xs font-bold ${groupTone(groupHead, rowGroups(field).indexOf(groupHead)).head}`}>{groupHead || 'อื่นๆ'}</td></tr>}
                 <tr>
-                  {!dynamic && <td className="px-3 py-1.5 text-stone-700 whitespace-nowrap" title={r.hint || ''}>{r.label}{r.sub && <span className="block text-[11px] text-stone-400 font-normal">{r.sub}</span>}</td>}
+                  {!dynamic && <td className="px-3 py-1.5 text-stone-700 whitespace-nowrap" title={r.hint || ''}>{r.label}{r.sub && <span className="block text-2xs text-stone-400 font-normal">{r.sub}</span>}</td>}
                   {cols.map((c) => {
-                    const pv = dynamic ? undefined : prevCell(r.key, c.key);
-                    // ช่องข้อความที่ตั้งค่าจางไว้ (เช่น รอบเดือน = {month}) ใช้ค่าจางนั้น ไม่เอาข้อความเดือนก่อนมาโชว์ให้สับสน
-                    const ph = c.type === 'number' ? (isBlank(pv) ? '0' : String(pv)) : (c.placeholder ? resolvePlaceholder(c.placeholder, period) : (isBlank(pv) ? '' : String(pv)));
-                    const w = c.type === 'number' && !dynamic ? changeVsPrev(r.cells[c.key], pv) : null;
+                    const { ph, w, title } = cellInfo(r, c);
                     return (
                       <td key={c.key} className="px-1.5 py-1 align-top">
-                        <CellInput col={c} value={r.cells[c.key]} onChange={(v) => setCell(r.key, c.key, v)} disabled={disabled} placeholder={ph} warn={!!w}
-                          title={isBlank(pv) ? '' : `เดือนก่อน ${c.type === 'number' ? fmtMoney(pv) : pv}${w ? ` · ต่างกันเกิน ${CHANGE_WARN_PCT}%` : ''}`} />
+                        <CellInput col={c} value={r.cells[c.key]} onChange={(v) => setCell(r.key, c.key, v)} disabled={disabled} placeholder={ph} warn={!!w} title={title} />
                         <ChangeWarn w={w} compact />
                         {cellExtra && period && c.type === 'number' && !dynamic && <div className="mt-1 text-right">{cellExtra(r.key, period.month, r.cells[c.key])}</div>}
                       </td>
@@ -243,7 +336,7 @@ function LedgerYearTable({ field, year, month, value, onChange, onChangeMonth, y
             <th className={`${stickyCls} bg-stone-50 px-3 py-1.5 text-left font-medium text-stone-700 border-r border-stone-200`}>{groups.some(Boolean) ? 'รายการ' : `พ.ศ. ${year + 543}`}</th>
             {items.map((r) => (
               <th key={r.key} colSpan={cols.length} title={r.hint || ''} className={`px-2 py-1.5 font-semibold whitespace-nowrap align-top ${toneOf(r.group).sub} ${edgeOf(r, 0)}`}>
-                {r.label}{r.sub && <span className="block text-[11px] opacity-70 font-normal max-w-[14rem] whitespace-normal">{r.sub}</span>}
+                {r.label}{r.sub && <span className="block text-2xs opacity-70 font-normal max-w-[14rem] whitespace-normal">{r.sub}</span>}
               </th>
             ))}
           </tr>
@@ -262,9 +355,9 @@ function LedgerYearTable({ field, year, month, value, onChange, onChangeMonth, y
               <tr key={m} className={`border-t ${active ? 'border-amber-300' : 'border-stone-100'}`}>
                 <td className={`${stickyCls} ${active ? 'bg-amber-100' : ''} px-3 py-1 border-r border-stone-200 whitespace-nowrap`}>
                   <button type="button" onClick={() => !active && onPickMonth?.(m)} disabled={active || !onPickMonth} className={`text-left ${active ? 'font-semibold text-amber-900' : 'text-stone-700 hover:underline'}`} title={active ? '' : 'กดเพื่อเลือกเดือนนี้ (ดูสถานะ/ส่งข้อมูลของเดือนนั้น)'}>
-                    {mName}{active && <span className="text-[10px] font-normal ml-1">← เดือนที่เลือก</span>}
+                    {mName}{active && <span className="text-2xs font-normal ml-1">← เดือนที่เลือก</span>}
                   </button>
-                  {st && <span className={`ml-1.5 text-[10px] ${st === 'submitted' ? 'text-emerald-700' : 'text-stone-400'}`}>{st === 'submitted' ? '✓ ส่งแล้ว' : 'ร่าง'}</span>}
+                  {st && <span className={`ml-1.5 text-2xs ${st === 'submitted' ? 'text-emerald-700' : 'text-stone-400'}`}>{st === 'submitted' ? '✓ ส่งแล้ว' : 'ร่าง'}</span>}
                 </td>
                 {items.map((r) => cols.map((c, ci) => (
                   <td key={`${r.key}.${c.key}`} className={`px-1 py-0.5 align-top ${active ? toneOf(r.group).cellActive : toneOf(r.group).cell} ${edgeOf(r, ci)}`}>

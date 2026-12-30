@@ -11,14 +11,16 @@ function LoadingScreen({ msg = 'กำลังโหลด...' }) {
 }
 
 // ============ PAGE HEADER ============
-function PageHeader({ title, subtitle, children }) {
+// subtitle = ข้อมูล (งวด/ธุรกิจ) โชว์เสมอ · hint = คำอธิบายหน้า โชว์เฉพาะจอคอม (มือถือให้ตัวหนังสือน้อย)
+function PageHeader({ title, subtitle, hint, children }) {
   return (
-    <div className="bg-white border-b border-stone-200 px-4 sm:px-8 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <div className="min-w-0">
-        <h1 className="text-xl sm:text-3xl font-bold text-stone-800 tracking-tight truncate py-2 -my-2">{title}</h1>
-        {subtitle && <p className="text-[13px] sm:text-[15px] text-stone-500 mt-0.5 sm:mt-1">{subtitle}</p>}
+    <div className="bg-white border-b border-stone-200 px-4 sm:px-8 py-3 sm:py-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div className="min-w-0 flex-1 basis-[40%] sm:basis-auto">
+        <h1 className="text-2xl sm:text-3xl font-bold text-stone-800 leading-snug">{title}</h1>
+        {subtitle && <p className="text-sm text-stone-500 mt-0.5">{subtitle}</p>}
+        {hint && <p className="hidden lg:block text-sm text-stone-500 mt-0.5">{hint}</p>}
       </div>
-      <div className="flex items-center gap-2 flex-shrink-0">{children}</div>
+      {children && <div className="flex flex-wrap items-center gap-2 page-actions">{children}</div>}
     </div>
   );
 }
@@ -74,7 +76,7 @@ function PillRadio({ selected, onClick, icon: Icon, children }) {
 function EditorRow({ label, children, hint }) {
   return (
     <div className="flex items-center justify-between gap-3 py-1.5">
-      <div className="text-sm text-stone-600">{label}{hint && <span className="block text-[11px] text-stone-400">{hint}</span>}</div>
+      <div className="text-sm text-stone-600">{label}{hint && <span className="block text-2xs text-stone-400">{hint}</span>}</div>
       <div className="w-36">{children}</div>
     </div>
   );
@@ -85,9 +87,9 @@ function Modal({ title, children, onClose, wide }) {
   return (
     <div className="fixed inset-0 bg-stone-900/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4">
       <div className={`bg-white shadow-2xl w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-md'} max-h-[92vh] sm:max-h-[90vh] flex flex-col rounded-t-2xl sm:rounded-2xl`}>
-        <div className="px-4 sm:px-6 py-4 border-b border-stone-200 flex items-center justify-between flex-shrink-0">
-          <h2 className="font-semibold text-stone-800 truncate pr-2">{title}</h2>
-          <button onClick={onClose} className="p-2 -mr-1 hover:bg-stone-100 rounded-lg text-stone-500 flex-shrink-0"><X className="w-5 h-5" /></button>
+        <div className="px-4 sm:px-6 py-2.5 sm:py-3 border-b border-stone-200 flex items-center justify-between flex-shrink-0">
+          <h2 className="font-semibold text-stone-800 pr-2">{title}</h2>
+          <button onClick={onClose} aria-label="ปิด" className="w-11 h-11 -mr-2 flex items-center justify-center hover:bg-stone-100 rounded-lg text-stone-700 flex-shrink-0"><X className="w-5 h-5" /></button>
         </div>
         <div className="p-4 sm:p-6 overflow-auto overscroll-contain">{children}</div>
       </div>
@@ -99,11 +101,12 @@ function FormField({ label, required, children }) {
   return <div><label className="block text-sm font-medium text-stone-700 mb-1.5">{label}{required && <span className="text-red-500"> *</span>}</label>{children}</div>;
 }
 
-function FormActions({ onCancel, onSubmit, submitLabel }) {
+// ปุ่มท้ายฟอร์ม: ปุ่มบันทึก (ปุ่มหลัก) อยู่ขวาเสมอ · sticky = ติดขอบล่างของกล่อง ไม่ต้องเลื่อนฟอร์มยาวๆ ลงไปหา
+function FormActions({ onCancel, onSubmit, submitLabel, sticky }) {
   return (
-    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-      <button onClick={onCancel} className="px-4 py-2.5 text-stone-700 hover:bg-stone-100 rounded-lg text-sm font-medium border border-stone-200 sm:border-0">ยกเลิก</button>
-      <button onClick={onSubmit} className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium"><Save className="w-4 h-4" /> {submitLabel || 'บันทึก'}</button>
+    <div className={`flex sm:justify-end gap-2 ${sticky ? 'sticky bottom-0 -mb-4 sm:-mb-6 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-white border-t border-stone-200' : 'pt-2'}`}>
+      <button onClick={onCancel} className="min-h-[48px] sm:min-h-[44px] flex-1 sm:flex-none px-4 text-stone-700 hover:bg-stone-100 rounded-lg text-sm font-medium border border-stone-300">ยกเลิก</button>
+      <button onClick={onSubmit} className="min-h-[48px] sm:min-h-[44px] flex-[2] sm:flex-none flex items-center justify-center gap-2 px-5 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium"><Save className="w-4 h-4" /> {submitLabel || 'บันทึก'}</button>
     </div>
   );
 }
@@ -129,6 +132,7 @@ function PageLoading({ msg = 'กำลังโหลด...' }) {
   );
 }
 
+export * from './stack.jsx';
 export {
   Modal,
   FormField,

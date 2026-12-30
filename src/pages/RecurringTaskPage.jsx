@@ -81,7 +81,7 @@ function RecurringTaskPage({ businesses, employees, activeBusinessId, canSeePay 
   const yearOptions = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2];
 
   if (!activeBusinessId) return (
-    <div className="h-full overflow-auto"><PageHeader title="งานเสริมประจำ" /><div className="p-4 md:p-8"><EmptyState icon={Sparkles} title="เลือกธุรกิจที่ sidebar" description="งานเสริมประจำแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
+    <div className="h-full overflow-auto"><PageHeader title="งานเสริมประจำ" /><div className="p-4 md:p-8"><EmptyState icon={Sparkles} title="เลือกธุรกิจที่จะดูก่อน" description="งานเสริมประจำแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
   );
 
   return (
@@ -146,7 +146,7 @@ function RecurringTaskPage({ businesses, employees, activeBusinessId, canSeePay 
                 <div className="space-y-1.5">
                   {assigned.map((a) => (
                     <div key={a.empId} className="flex items-center gap-2">
-                      <span className="flex-1 text-sm text-stone-700 inline-flex items-center gap-1.5"><span className="inline-flex items-center justify-center w-5 h-5 bg-emerald-100 text-emerald-700 rounded-full text-[10px]">✓</span>{empName(a.empId)}{isOtherBiz(a.empId) && <span className="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded">ต่างธุรกิจ · {bizNameOf(a.empId)}</span>}</span>
+                      <span className="flex-1 text-sm text-stone-700 inline-flex items-center gap-1.5"><span className="inline-flex items-center justify-center w-5 h-5 bg-emerald-100 text-emerald-700 rounded-full text-2xs">✓</span>{empName(a.empId)}{isOtherBiz(a.empId) && <span className="text-2xs px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded">ต่างธุรกิจ · {bizNameOf(a.empId)}</span>}</span>
                       {canSeePay && <input type="number" step="0.01" value={a.amount} onChange={(e) => setAssigneeAmount(t.id, a.empId, e.target.value)} placeholder={`${Number(t.defaultPay) || 0}`} className="w-24 px-2 py-1.5 text-sm text-right border border-stone-200 rounded focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />}
                       {canSeePay && <span className="text-xs text-stone-400">฿</span>}
                       <button onClick={() => rmAssignee(t.id, a.empId)} className="p-1 hover:bg-red-50 rounded text-red-500"><X className="w-3.5 h-3.5" /></button>

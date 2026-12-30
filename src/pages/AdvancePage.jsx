@@ -58,7 +58,7 @@ function AdvancePage({ businesses, employees, activeBusinessId, ops }) {
   const yearOptions = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2];
 
   if (!activeBusinessId) return (
-    <div className="h-full overflow-auto"><PageHeader title="เบิกเงิน" /><div className="p-4 md:p-8"><EmptyState icon={Banknote} title="เลือกธุรกิจที่ sidebar" description="การเบิกเงินแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
+    <div className="h-full overflow-auto"><PageHeader title="เบิกเงิน" /><div className="p-4 md:p-8"><EmptyState icon={Banknote} title="เลือกธุรกิจที่จะดูก่อน" description="การเบิกเงินแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
   );
 
   return (

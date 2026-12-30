@@ -57,7 +57,7 @@ function AuditLogPage({ businesses, ops }) {
 
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title="ประวัติการแก้ไข" subtitle="บันทึกว่าใครเพิ่ม/แก้ไข/ลบข้อมูลอะไร เมื่อไหร่ (เฉพาะเจ้าของเห็น)">
+      <PageHeader title="ประวัติการแก้ไข" hint="บันทึกว่าใครเพิ่ม/แก้ไข/ลบข้อมูลอะไร เมื่อไหร่ (เฉพาะเจ้าของเห็น)">
         <button onClick={load} className="flex items-center gap-2 px-3 py-2 border border-stone-300 rounded-lg text-sm text-stone-700 hover:bg-stone-50"><Clock className="w-4 h-4" />รีเฟรช</button>
       </PageHeader>
       <div className="p-4 md:p-6 space-y-4">
@@ -89,13 +89,13 @@ function AuditLogPage({ businesses, ops }) {
               const act = AUDIT_ACTION[e.action] || { label: e.action, cls: 'bg-stone-100 text-stone-700' };
               return (
                 <div key={e.id} className="flex items-start gap-3 bg-white border border-stone-200 rounded-lg px-3 py-2.5">
-                  <span className={`px-2 py-0.5 text-[11px] font-medium rounded shrink-0 mt-0.5 ${act.cls}`}>{act.label}</span>
+                  <span className={`px-2 py-0.5 text-2xs font-medium rounded shrink-0 mt-0.5 ${act.cls}`}>{act.label}</span>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm text-stone-800">
                       <span className="font-medium">{AUDIT_TABLE_LABELS[e.tableName] || e.tableName}</span>
                       {describe(e) && <span className="text-stone-500"> — {describe(e)}</span>}
                     </div>
-                    <div className="text-[11px] text-stone-400 mt-0.5">
+                    <div className="text-2xs text-stone-400 mt-0.5">
                       โดย {e.actorName || '— ไม่ทราบผู้ใช้ —'}{e.actorRole && AUDIT_ROLE[e.actorRole] ? ` (${AUDIT_ROLE[e.actorRole]})` : ''} • {fmtDT(e.createdAt)}
                     </div>
                   </div>

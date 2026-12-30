@@ -214,8 +214,8 @@ function Pool2Page({ businesses, employees, dataForms = [], profiles = [], profi
               <thead><tr className="text-xs text-stone-500 border-b border-stone-200">
                 <th className="text-left py-2 px-2">พนักงาน</th>
                 <th className="text-left py-2 px-2">ขึ้นหน้าคอมของ</th>
-                <th className="text-right py-2 px-2">Part A<div className="font-normal text-[10px]">รายได้เกินเกณฑ์</div></th>
-                <th className="text-right py-2 px-2">Part B<div className="font-normal text-[10px]">ห้องเข้า − ออก</div></th>
+                <th className="text-right py-2 px-2">Part A<div className="font-normal text-2xs">รายได้เกินเกณฑ์</div></th>
+                <th className="text-right py-2 px-2">Part B<div className="font-normal text-2xs">ห้องเข้า − ออก</div></th>
                 <th className="text-right py-2 px-2">คอมพิเศษ</th>
                 <th className="text-right py-2 px-2">รวม</th>
                 {isExcel && <th className="text-right py-2 px-2 bg-violet-50">Excel</th>}
@@ -227,7 +227,7 @@ function Pool2Page({ businesses, employees, dataForms = [], profiles = [], profi
                   const e = empById[id];
                   return (
                     <tr key={id} className="border-b border-stone-50">
-                      <td className="py-1.5 px-2 whitespace-nowrap">{nameOf(id)}{e && e.status && e.status !== 'active' && <span className="text-[10px] text-stone-400"> (ลาออก)</span>}</td>
+                      <td className="py-1.5 px-2 whitespace-nowrap">{nameOf(id)}{e && e.status && e.status !== 'active' && <span className="text-2xs text-stone-400"> (ลาออก)</span>}</td>
                       <td className="py-1.5 px-2 text-xs text-stone-500 whitespace-nowrap">{e ? bizName(e.businessId) : '—'}</td>
                       <td className="py-1.5 px-2 text-right">{money(p.a)}</td>
                       <td className="py-1.5 px-2 text-right">{money(p.b)}</td>
@@ -262,7 +262,7 @@ function Pool2Page({ businesses, employees, dataForms = [], profiles = [], profi
                 <button onClick={() => setOpenSec(open ? null : s.key)} className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-stone-50 rounded-lg flex-wrap">
                   {open ? <ChevronUp className="w-4 h-4 text-stone-400" /> : <ChevronDown className="w-4 h-4 text-stone-400" />}
                   <b className="text-sm text-stone-800">{s.name}</b>
-                  {(editedAuto.includes(`p2_revenue.${s.key}`) || editedAuto.includes(`p2_moves_${s.key}`)) && <span className="text-[10px] px-1 rounded bg-amber-100 text-amber-800">แก้ต่างจากระบบ</span>}
+                  {(editedAuto.includes(`p2_revenue.${s.key}`) || editedAuto.includes(`p2_moves_${s.key}`)) && <span className="text-2xs px-1 rounded bg-amber-100 text-amber-800">แก้ต่างจากระบบ</span>}
                   <span className="text-xs text-stone-500">{s.kind === 'fixed' ? 'ยอดใส่เอง' : 'รายได้'} {s.hasRevenue ? fmtMoney(s.revenue) : <span className="text-amber-700">ยังไม่มี</span>} · {kindLabel(s)}</span>
                   <span className="ml-auto text-xs text-stone-600">A {money(s.baseA)}{s.partB && <> · B {money(s.baseB)}</>} → แจก {money(s.totalA + s.totalB, 'font-semibold text-stone-800')}</span>
                 </button>
@@ -300,7 +300,7 @@ function Pool2Page({ businesses, employees, dataForms = [], profiles = [], profi
 
         {/* ประวัติ */}
         <div className="bg-white border border-stone-200 rounded-xl p-4">
-          <div className="flex items-center justify-between mb-2"><h3 className="text-sm font-medium text-stone-800 flex items-center gap-1.5"><History className="w-4 h-4 text-stone-500" />ย้อนหลัง (ยอดรวมรายคนที่บันทึกไว้)</h3><span className="text-[11px] text-stone-400">กดแถวเพื่อเปิดงวดนั้น</span></div>
+          <div className="flex items-center justify-between mb-2"><h3 className="text-sm font-medium text-stone-800 flex items-center gap-1.5"><History className="w-4 h-4 text-stone-500" />ย้อนหลัง (ยอดรวมรายคนที่บันทึกไว้)</h3><span className="text-2xs text-stone-400">กดแถวเพื่อเปิดงวดนั้น</span></div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs min-w-[720px]">
               <thead><tr className="text-stone-500 border-b border-stone-200"><th className="text-left py-1.5 px-2 sticky left-0 bg-white">งวด</th>{histPeople.map((id) => <th key={id} className="text-right py-1.5 px-2 whitespace-nowrap">{nameOf(id)}</th>)}<th className="text-right py-1.5 px-2">รวม</th></tr></thead>
@@ -309,7 +309,7 @@ function Pool2Page({ businesses, employees, dataForms = [], profiles = [], profi
                   const cur = h.periodYear === year && h.periodMonth === month;
                   return (
                     <tr key={`${h.periodYear}-${h.periodMonth}`} onClick={() => { setYear(h.periodYear); setMonth(h.periodMonth); }} className={`border-b border-stone-50 cursor-pointer hover:bg-stone-50 ${cur ? 'bg-emerald-50' : ''}`}>
-                      <td className={`py-1.5 px-2 whitespace-nowrap sticky left-0 ${cur ? 'bg-emerald-50' : 'bg-white'}`}>{periodLabel({ year: h.periodYear, month: h.periodMonth })}{h.results?.source === 'excel' && <span className="ml-1 text-[10px] px-1 rounded bg-violet-100 text-violet-800">Excel</span>}</td>
+                      <td className={`py-1.5 px-2 whitespace-nowrap sticky left-0 ${cur ? 'bg-emerald-50' : 'bg-white'}`}>{periodLabel({ year: h.periodYear, month: h.periodMonth })}{h.results?.source === 'excel' && <span className="ml-1 text-2xs px-1 rounded bg-violet-100 text-violet-800">Excel</span>}</td>
                       {histPeople.map((id) => { const t = h.results?.persons?.[id]?.total; return <td key={id} className={`py-1.5 px-2 text-right tabular-nums ${t < 0 ? 'text-red-600' : 'text-stone-700'}`}>{t != null ? fmtMoney(t) : <span className="text-stone-300">—</span>}</td>; })}
                       <td className="py-1.5 px-2 text-right tabular-nums font-semibold">{fmtMoney(h.results?.totals?.total)}</td>
                     </tr>

@@ -1,15 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 
-// detect หน้าจอมือถือ
-function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
+// detect หน้าจอมือถือ · max = กว้างสุดที่ยังนับ (1023 = รวมจอพับที่กางและแท็บเล็ต)
+function useIsMobile(max = 767) {
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= max);
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(max-width: 767px)');
+    const mq = window.matchMedia(`(max-width: ${max}px)`);
     const handler = (e) => setIsMobile(e.matches);
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
-  }, []);
+  }, [max]);
   return isMobile;
 }
 

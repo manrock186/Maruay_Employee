@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { ClipboardList, FileText, Plus, Trash2, Check, Send, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Pencil, UserCheck, AlertCircle, Table2, CalendarRange, List, DownloadCloud, AlertTriangle } from 'lucide-react';
+import { ClipboardList, FileText, Plus, Trash2, Check, Send, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Pencil, UserCheck, AlertCircle, Table2, CalendarRange, List, DownloadCloud, AlertTriangle, ChevronDown, Info, MessageSquare, PencilLine, Save } from 'lucide-react';
 import { MONTH_NAMES, fmt, fmtMoney } from '../lib/payroll.js';
 import { FIELD_TYPES, COLUMN_TYPES, SOURCES, newKey, normalizeFields, isLedgerTable, answerProgress, isSubmitted, editedAfterSubmit, prevPeriod, nextPeriod, missingItems, periodLabel, LAST_DAY, formOffset, clampDueDay, formDuePeriod, formDueDate, dueRuleLabel, bigChanges, CHANGE_WARN_PCT } from '../lib/dataForms.js';
 import { FieldInput } from '../components/DataFormFields.jsx';
@@ -8,7 +8,7 @@ import { BillFiles } from '../components/UtilityBillFiles.jsx';
 import { cellBillState, filesFor, bkkDate, meterName, billPeriodText, shortDate } from '../lib/utilityBills.js';
 import { utilityBills } from '../lib/utilityBillsDb.js';
 import { buildFromFeed, mergePatch, editedFromAuto, autoKeyLabel, ymLabel } from '../lib/propertyFeed.js';
-import { Modal, FormField, FormActions, EmptyState, PageHeader } from '../ui/index.jsx';
+import { Modal, FormField, FormActions, EmptyState, PageHeader, Ring, StatusChip } from '../ui/index.jsx';
 
 // คนที่ไม่ใช่เจ้าของโหลด profiles มาแค่ของตัวเอง → ชื่อคนอื่นหาไม่เจอเป็นเรื่องปกติ
 const profileName = (profiles, id) => (profiles || []).find((p) => p.id === id)?.name || (id ? 'ผู้ใช้อื่น' : 'ยังไม่มอบหมาย');
@@ -34,7 +34,7 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
   const [yearSubs, setYearSubs] = useState({});
   const [yearEdits, setYearEdits] = useState({});   // { [month]: answers } ที่แก้ในตารางทั้งปี สำหรับเดือนอื่นที่ไม่ใช่เดือนที่เลือก (ยังไม่บันทึก)
   const [yearReload, setYearReload] = useState(0);
-  const [ledgerView, setLedgerView] = useState(() => (typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches ? 'year' : 'month'));
+  const [ledgerView, setLedgerView] = useState(() => (typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches ? 'year' : 'month'));
 
   const form = myForms.find((f) => f.id === formId) || myForms[0] || null;
   const fields = useMemo(() => normalizeFields(form?.fields), [form]);
@@ -145,6 +145,7 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
   const progress = useMemo(() => answerProgress(fields, answers), [fields, answers]);
   const missing = useMemo(() => (form && histReady ? missingItems(fields, answers, historyFor(year, month)) : []), [fields, answers, histMap, histReady, yearEdits, year, month, form]);
   const [showMissing, setShowMissing] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
   // กำหนดส่งของงวดที่เปิดอยู่ (ตามการตั้งค่าฟอร์ม)
   const dueDate = useMemo(() => formDueDate(form, year, month), [year, month, form?.dueDay, form?.periodOffset]);
   const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -166,6 +167,8 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
   const isLastDay = (d) => d.getDate() === new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   const dueDateText = (d) => `${isLastDay(d) && clampDueDay(form?.dueDay) >= LAST_DAY ? 'วันสุดท้ายของเดือน ' : ''}${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
   const edited = editedAfterSubmit(sub);
+  const dueAlert = form && form.remind !== false && dueKnown && !dueSubmitted;
+  const shortDue = (late) => (late > 0 ? `เลย ${late} วัน` : late === 0 ? 'วันนี้' : late === -1 ? 'พรุ่งนี้' : `อีก ${-late} วัน`);
 
   const persist = async (status) => {
     if (!form) return;
@@ -218,97 +221,116 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
     <div className="h-full overflow-auto"><PageHeader title="ส่งข้อมูล" /><div className="p-4 md:p-8"><EmptyState icon={ClipboardList} title="ยังไม่มีแบบฟอร์มที่มอบหมายให้คุณ" description="เมื่อเจ้าของระบบมอบหมายแบบฟอร์มให้ จะแสดงที่นี่" /></div></div>
   );
 
+  // จอคอม = ปุ่มอยู่หัวหน้า · มือถือ = แถบติดขอบล่าง กรอกเสร็จกดส่งได้เลย ไม่ต้องเลื่อนกลับขึ้นไป
+  const actionButtons = (
+    <>
+      <button onClick={() => persist('draft')} disabled={saving || loading || !form} className="flex-1 lg:flex-none min-h-[48px] lg:min-h-[44px] flex items-center justify-center gap-2 px-3 bg-white hover:bg-stone-50 border border-stone-300 disabled:opacity-50 text-stone-800 rounded-lg text-sm font-medium whitespace-nowrap"><Check className="w-4 h-4" />{editedMonths.length ? `บันทึก (${editedMonths.length + 1} เดือน)` : submitted ? 'บันทึก' : 'ร่าง'}</button>
+      <button onClick={() => persist('submitted')} disabled={saving || loading || !form} className="flex-1 lg:flex-none min-h-[48px] lg:min-h-[44px] flex items-center justify-center gap-2 px-4 bg-emerald-900 hover:bg-emerald-800 disabled:opacity-50 text-white rounded-lg text-sm font-semibold whitespace-nowrap"><Send className="w-4 h-4" />{saving ? 'กำลังบันทึก...' : (submitted ? 'ส่งอีกครั้ง' : 'ส่ง')}</button>
+    </>
+  );
+
   return (
-    <div className="h-full overflow-auto">
-      <PageHeader title="ส่งข้อมูล" subtitle={form ? `${form.name} — งวด ${MONTH_NAMES[month - 1]} ${year + 543}` : ''}>
-        <div className="flex gap-2">
-          <button onClick={() => persist('draft')} disabled={saving || loading || !form} className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-stone-50 border border-stone-300 disabled:opacity-50 text-stone-700 rounded-lg text-sm font-medium"><Check className="w-4 h-4" />{editedMonths.length ? `บันทึก (${editedMonths.length + 1} เดือน)` : submitted ? 'บันทึกการแก้ไข' : 'บันทึกร่าง'}</button>
-          <button onClick={() => persist('submitted')} disabled={saving || loading || !form} className="flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 disabled:opacity-50 text-white rounded-lg text-sm font-medium"><Send className="w-4 h-4" />{saving ? 'กำลังบันทึก...' : (submitted ? 'ส่งอีกครั้ง' : 'ส่งข้อมูล')}</button>
-        </div>
+    <div className="h-full overflow-auto bg-stone-100">
+      <PageHeader title="ส่งข้อมูล" subtitle={form?.name || ''}>
+        <div className="hidden lg:flex gap-2">{actionButtons}</div>
       </PageHeader>
-      <div className={`p-4 md:p-6 space-y-4 ${hasLedger ? 'max-w-[1600px]' : 'max-w-4xl'}`}>
+      <div className={`p-3 md:p-6 space-y-3 md:space-y-4 ${hasLedger ? 'max-w-[1600px]' : 'max-w-4xl'}`}>
         {myForms.length > 1 && (
           <div className="flex flex-wrap gap-2">
             {myForms.map((f) => (
-              <button key={f.id} onClick={() => changeForm(f.id)} className={`px-3 py-1.5 rounded-lg text-sm border ${form?.id === f.id ? 'bg-emerald-900 text-white border-emerald-900' : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-50'}`}>{f.name}</button>
+              <button key={f.id} onClick={() => changeForm(f.id)} aria-pressed={form?.id === f.id} className={`min-h-[44px] px-3 rounded-lg text-sm text-left border ${form?.id === f.id ? 'bg-emerald-900 text-white border-emerald-900' : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-50'}`}>{f.name}</button>
             ))}
           </div>
         )}
-        {form && form.remind !== false && dueKnown && !dueSubmitted && (
-          <div className={`rounded-xl border p-3 md:p-4 flex items-start gap-3 flex-wrap ${dueLate >= -1 ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
-            <AlertTriangle className="w-5 h-5 mt-0.5 shrink-0" />
-            <div className="flex-1 min-w-[200px]">
-              <p className="font-medium">ต้องส่งข้อมูลงวด {MONTH_NAMES[duePeriod.month - 1]} {duePeriod.year + 543} {dueState ? '— บันทึกร่างไว้แล้ว ยังไม่กดส่ง' : '— ยังไม่ได้กรอก'}</p>
-              <p className="text-sm mt-0.5">
-                กำหนดส่ง {dueDateText(dueDateOfDue)}{dueLate > 0 ? ` · เลยมา ${dueLate} วัน` : dueLate === 0 ? ' · วันนี้' : dueLate === -1 ? ' · พรุ่งนี้' : ` · อีก ${-dueLate} วัน`}
-                {formOffset(form) === 0 ? ' — ใช้คิดเงินเดือน/คอมวันสุดท้ายของเดือน' : ''}
-              </p>
-            </div>
-            {!viewingDue && <button onClick={() => changePeriod(duePeriod)} className="px-3 py-1.5 rounded-lg bg-white border border-current text-sm font-medium hover:opacity-80">ไปกรอกงวด {MONTH_NAMES[duePeriod.month - 1]}</button>}
-          </div>
+        {/* สรุปบนสุด: วงแหวนกรอกแล้วกี่ช่อง + ป้ายสถานะ · รายละเอียดและคำอธิบายพับไว้ */}
+        {form && dueAlert && !viewingDue && (
+          <button type="button" onClick={() => changePeriod(duePeriod)} className={`w-full min-h-[56px] rounded-2xl px-4 flex items-center gap-3 text-left font-semibold ${dueLate >= -1 ? 'bg-rose-700 text-white' : 'bg-yellow-400 text-yellow-950'}`}>
+            <AlertTriangle className="w-6 h-6 shrink-0" aria-hidden="true" /><span className="flex-1">{MONTH_NAMES[duePeriod.month - 1]} ยังไม่ส่ง · {shortDue(dueLate)}</span><ChevronRight className="w-6 h-6 shrink-0" aria-hidden="true" />
+          </button>
         )}
-        <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => changePeriod(prevPeriod(year, month))} className="p-2 rounded-lg border border-stone-300 bg-white hover:bg-stone-50" aria-label="เดือนก่อน"><ChevronLeft className="w-4 h-4" /></button>
-          <select value={month} onChange={(e) => changePeriod({ year, month: Number(e.target.value) })} className="px-3 py-2 border border-stone-300 rounded-lg bg-white">
-            {MONTH_NAMES.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-          </select>
-          <select value={year} onChange={(e) => changePeriod({ year: Number(e.target.value), month })} className="px-3 py-2 border border-stone-300 rounded-lg bg-white">
-            {[now.getFullYear() + 1, now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2].map((y) => <option key={y} value={y}>{y + 543}</option>)}
-          </select>
-          <button onClick={() => changePeriod(nextPeriod(year, month))} className="p-2 rounded-lg border border-stone-300 bg-white hover:bg-stone-50" aria-label="เดือนถัดไป"><ChevronRight className="w-4 h-4" /></button>
-          {loading ? <span className="text-xs text-stone-400">กำลังโหลด...</span> : (
-            <span className={`text-xs px-2 py-1 rounded-full ${submitted ? 'bg-emerald-100 text-emerald-800' : sub ? 'bg-amber-100 text-amber-800' : 'bg-stone-100 text-stone-500'}`}>
-              {submitted ? `ส่งแล้ว ${fmt(sub.submittedAt)}${sub.submittedBy && sub.submittedBy !== profile.id ? ` โดย ${profileName(profiles, sub.submittedBy)}` : ''}${edited ? ' · แก้ไขหลังส่ง' : ''}` : sub ? `ร่าง (บันทึก ${fmt(sub.updatedAt)})` : 'ยังไม่ได้กรอก'}
-            </span>
-          )}
-          {!loading && !submitted && !viewingDue && form?.remind !== false && lateDays < 45 && <span className={`text-xs px-2 py-1 rounded-full ${lateDays > 0 ? 'bg-rose-100 text-rose-800' : lateDays >= -1 ? 'bg-amber-100 text-amber-800' : 'bg-stone-100 text-stone-600'}`}>กำหนดส่ง {dueDateText(dueDate)}{lateDays > 0 ? ` · เลยมา ${lateDays} วัน` : lateDays === 0 ? ' · วันนี้' : ''}</span>}
-          {anyDirty && <span className="text-xs text-amber-700">ยังไม่ได้บันทึก{editedMonths.length ? ` (แก้เดือนอื่นด้วย: ${editedMonths.sort((a, b) => a - b).map((m) => MONTH_NAMES[m - 1]).join(', ')})` : ''}</span>}
-        </div>
+        {form && (
+          <section className="bg-white rounded-2xl border border-stone-300 overflow-hidden">
+            <div className="p-2.5 flex items-center gap-2 border-b border-stone-200">
+              <button type="button" onClick={() => changePeriod(prevPeriod(year, month))} className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg border border-stone-300 bg-white hover:bg-stone-50" aria-label="เดือนก่อน"><ChevronLeft className="w-5 h-5" /></button>
+              <select aria-label="เดือน" value={month} onChange={(e) => changePeriod({ year, month: Number(e.target.value) })} className="flex-1 md:flex-none min-w-0 min-h-[44px] px-3 border border-stone-300 rounded-lg bg-white font-semibold">
+                {MONTH_NAMES.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
+              </select>
+              <select aria-label="ปี" value={year} onChange={(e) => changePeriod({ year: Number(e.target.value), month })} className="min-h-[44px] px-3 border border-stone-300 rounded-lg bg-white font-semibold">
+                {[now.getFullYear() + 1, now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2].map((y) => <option key={y} value={y}>{y + 543}</option>)}
+              </select>
+              <button type="button" onClick={() => changePeriod(nextPeriod(year, month))} className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg border border-stone-300 bg-white hover:bg-stone-50" aria-label="เดือนถัดไป"><ChevronRight className="w-5 h-5" /></button>
+            </div>
+            <div className="p-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <Ring icon={PencilLine} value={loading ? null : progress.filled} total={progress.total} label="ช่อง" />
+              <div className="flex-1 min-w-[150px] flex flex-wrap items-center gap-1.5">
+                {loading ? <span className="text-sm text-stone-500">กำลังโหลด…</span> : <>
+                  {submitted ? <StatusChip tone="done">{edited ? 'ส่งแล้ว แก้ทีหลัง' : 'ส่งแล้ว'}</StatusChip>
+                    : form.remind !== false && lateDays < 45 ? <StatusChip tone={lateDays >= -1 ? 'now' : lateDays >= -7 ? 'soon' : 'wait'} label="กำหนดส่ง">{shortDue(lateDays)}</StatusChip> : <StatusChip>ยังไม่ส่ง</StatusChip>}
+                  {!submitted && sub && <StatusChip tone="soon" icon={PencilLine}>ร่าง ยังไม่ส่ง</StatusChip>}
+                  {anyDirty && <StatusChip tone="soon" icon={Save}>ยังไม่บันทึก{editedMonths.length > 0 && ` +${editedMonths.length} เดือน`}</StatusChip>}
+                  {fields.length > 0 && histReady && missing.length === 0 && <StatusChip tone="done">ครบ</StatusChip>}
+                </>}
+              </div>
+            </div>
+            {fields.length > 0 && !loading && histReady && missing.length > 0 && (
+              <div className="border-t border-stone-200">
+                <button type="button" onClick={() => setShowMissing((v) => !v)} aria-expanded={showMissing} className="w-full min-h-[52px] px-4 flex items-center gap-3 text-left font-semibold text-stone-800">
+                  <AlertTriangle className="w-6 h-6 shrink-0 text-yellow-700" aria-hidden="true" /><span className="flex-1">ขาด {missing.length} ช่อง</span>
+                  <ChevronDown className={`w-5 h-5 text-stone-500 transition-transform ${showMissing ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+                {showMissing && <ul className="px-4 pb-3 pl-[52px] text-sm text-stone-700 space-y-1 max-h-60 overflow-auto">{missing.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+              </div>
+            )}
+            <div className="border-t border-stone-200">
+              <button type="button" onClick={() => setShowInfo((v) => !v)} aria-expanded={showInfo} className="w-full min-h-[48px] px-4 flex items-center gap-3 text-left text-sm text-stone-700">
+                <Info className="w-6 h-6 shrink-0" aria-hidden="true" /><span className="flex-1">รายละเอียด</span>
+                <ChevronDown className={`w-5 h-5 text-stone-500 transition-transform ${showInfo ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              {showInfo && (
+                <div className="px-4 pb-4 pl-[52px] text-sm text-stone-700 space-y-1.5">
+                  {form.description && <p>{form.description}</p>}
+                  <p>{bizName(businesses, form.businessId)} · ผู้กรอก {profileName(profiles, form.assigneeUserId)}</p>
+                  <p>กำหนดส่ง {dueDateText(dueDate)}{formOffset(form) === 0 ? ' ใช้คิดเงินเดือนและคอมวันสุดท้ายของเดือน' : ''}</p>
+                  {submitted && <p>ส่งเมื่อ {fmt(sub.submittedAt)}{sub.submittedBy && sub.submittedBy !== profile.id ? ` โดย ${profileName(profiles, sub.submittedBy)}` : ''}</p>}
+                  {!submitted && sub && <p>บันทึกร่างเมื่อ {fmt(sub.updatedAt)}</p>}
+                  {editedMonths.length > 0 && <p>แก้เดือนอื่นด้วย: {[...editedMonths].sort((a, b) => a - b).map((m) => MONTH_NAMES[m - 1]).join(', ')}</p>}
+                  <p>ตัวเลขจาง ๆ ในช่อง = ค่าเดือนก่อน ไว้ดูเทียบ</p>
+                  <p>"ร่าง" เก็บไว้ก่อน · "ส่ง" แจ้งว่าพร้อมให้คิดคอมได้แล้ว</p>
+                  {hasLedger && <p>ตารางทั้งปี: กรอกเดือนไหนก็ได้ แล้วกดบันทึกทีเดียว · แถวสีเหลือง = เดือนที่เลือก · กดชื่อเดือนเพื่อเปลี่ยน</p>}
+                  {hasMeters && <p>ป้ายใต้ยอดเงิน = สถานะจ่ายของบิล กดที่ป้ายเพื่อโหลดบิลหรือบันทึกการจ่าย (ไม่เปลี่ยนยอดที่กรอก)</p>}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
         {form && (
-          <div className="bg-white border border-stone-200 rounded-xl p-4 md:p-5 space-y-4">
-            <div className="flex items-start justify-between gap-3 flex-wrap">
-              <div>
-                <h3 className="font-medium text-stone-800">{form.name}</h3>
-                {form.description && <p className="text-sm text-stone-500 mt-0.5">{form.description}</p>}
-                <p className="text-xs text-stone-400 mt-1">{bizName(businesses, form.businessId)} · ผู้กรอก: {profileName(profiles, form.assigneeUserId)}</p>
-              </div>
-              <span className="text-xs text-stone-500">กรอกแล้ว {progress.filled}/{progress.total} ช่อง</span>
-            </div>
-            {!fields.length && <p className="text-sm text-stone-400">ฟอร์มนี้ยังไม่มีช่องให้กรอก — แจ้งเจ้าของระบบ</p>}
-            {fields.length > 0 && !loading && histReady && (missing.length > 0 ? (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                <button type="button" onClick={() => setShowMissing((v) => !v)} className="flex items-center gap-1.5 font-medium text-left"><AlertTriangle className="w-4 h-4 shrink-0" />ยังขาดข้อมูล {missing.length} ช่อง (ช่องที่เดือนก่อน ๆ เคยกรอก) — {showMissing ? 'ซ่อน' : 'ดูว่าขาดอะไร'}</button>
-                {showMissing && <ul className="mt-1.5 ml-6 list-disc text-xs space-y-0.5 max-h-48 overflow-auto">{missing.map((x, i) => <li key={i}>{x}</li>)}</ul>}
-              </div>
-            ) : (
-              <p className="text-xs text-emerald-700 flex items-center gap-1"><Check className="w-3.5 h-3.5" />ข้อมูลครบทุกช่องที่ต้องกรอก</p>
-            ))}
+          <div className="space-y-3 md:space-y-4">
+            {!fields.length && <p className="text-sm text-stone-500">ฟอร์มนี้ยังไม่มีช่องให้กรอก แจ้งเจ้าของระบบ</p>}
             {form.source === 'maruay-property' && form.key === 'tenant_rent' && (
               <PropertyFeedPanel year={year} month={month} answers={answers} disabled={saving || loading} ops={ops}
                 periodKey={`${form.id}@${year}-${month}`} currentKey={currentKeyRef}
                 onApply={(fn) => { setAnswers((cur) => fn(cur)); setDirty(true); }} />
             )}
             {hasLedger && (
-              <div className="flex items-center gap-1 text-xs">
-                <span className="text-stone-500 mr-1">มุมมองตาราง:</span>
-                <button type="button" onClick={() => setLedgerView('year')} className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border ${ledgerView === 'year' ? 'bg-emerald-900 text-white border-emerald-900' : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-50'}`}><CalendarRange className="w-3.5 h-3.5" />ทั้งปี (แบบ Excel)</button>
-                <button type="button" onClick={() => setLedgerView('month')} className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border ${ledgerView === 'month' ? 'bg-emerald-900 text-white border-emerald-900' : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-50'}`}><List className="w-3.5 h-3.5" />เฉพาะเดือนนี้</button>
-                {ledgerView === 'year' && <span className="text-stone-400 ml-1">หยอดลงเดือนไหนก็ได้ (บิลมาช้า/เร็วไม่เท่ากัน) กด "บันทึก" ทีเดียว · แถวสีเหลือง = เดือนที่เลือก (สถานะ/ปุ่มส่งเป็นของเดือนนั้น) กดชื่อเดือนเพื่อเปลี่ยน</span>}
+              <div role="group" aria-label="มุมมองตาราง" className="inline-flex rounded-xl border border-stone-300 overflow-hidden bg-white">
+                {[['month', 'เดือนนี้', List], ['year', 'ทั้งปี', CalendarRange]].map(([id, label, Icon]) => (
+                  <button key={id} type="button" onClick={() => setLedgerView(id)} aria-pressed={ledgerView === id} className={`flex items-center gap-2 min-h-[44px] px-4 text-sm font-medium whitespace-nowrap ${ledgerView === id ? 'bg-emerald-900 text-white' : 'text-stone-700 hover:bg-stone-50'}`}><Icon className="w-5 h-5" aria-hidden="true" />{label}</button>
+                ))}
               </div>
             )}
-            {fields.map((f) => (
+            {!loading && fields.map((f) => (
               <FieldInput key={f.key} field={f} value={answers[f.key]} prevValue={prevSub?.answers?.[f.key]} onChange={(v) => setAnswer(f.key, v)} disabled={saving}
                 period={{ year, month }} ledgerView={ledgerView} yearAnswers={isLedgerTable(f) ? yearAnswersFor(f.key) : undefined} yearStatus={yearStatus} onPickMonth={(m) => changePeriod({ year, month: m })} onChangeMonth={(m, v) => setMonthAnswer(m, f.key, v)} cellExtra={isLedgerTable(f) && hasMeters ? billCell : undefined} />
             ))}
-            {hasMeters && <p className="text-xs text-stone-500">ป้ายใต้ยอดเงิน = สถานะจ่ายของบิลนั้น กดที่ป้ายเพื่อดูวันครบกำหนด โหลดบิลหรือใบเสร็จ หรือบันทึกว่าจ่ายแล้ว (ไม่เปลี่ยนยอดที่กรอก) · "รอเช็ก" = เลยวันครบกำหนดแล้ว แต่ยังไม่มีใครเช็กซ้ำ</p>}
-            <FormField label="หมายเหตุถึงผู้คิดคอม">
+            <label className="block bg-white rounded-2xl border border-stone-300 p-4">
+              <span className="mb-1.5 flex items-center gap-2 text-sm font-medium text-stone-700"><MessageSquare className="w-5 h-5" aria-hidden="true" />หมายเหตุ</span>
               <textarea rows={2} value={note} onChange={(e) => { setNote(e.target.value); setDirty(true); }} disabled={saving} className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm resize-y" placeholder="ถ้ามี" />
-            </FormField>
-            <p className="text-xs text-stone-400">ตัวเลขจางๆ ในช่อง = ค่าของเดือนก่อน (ดูเทียบได้ ไม่ได้ถูกนำมาใช้) · "บันทึกร่าง" เก็บไว้ก่อน · "ส่งข้อมูล" แจ้งว่าพร้อมให้คิดคอมได้แล้ว</p>
+            </label>
           </div>
         )}
       </div>
+      {form && <div className="lg:hidden sticky bottom-0 z-20 flex gap-2 px-3 py-2.5 bg-white border-t border-stone-200">{actionButtons}</div>}
       {openBill && (
         <Modal title={`${openBill.meter.site} · ${meterName(openBill.meter)}`} onClose={() => setBillOpen(null)}>
           <div className="space-y-3">
@@ -454,7 +476,7 @@ function DataFormsAdminPage({ forms, profiles, businesses, ops }) {
 
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title="แบบฟอร์มข้อมูล" subtitle="ฟอร์มที่ให้ผู้จัดการกรอกทุกเดือน เพื่อนำไปประกอบการคิดคอมมิชชั่น">
+      <PageHeader title="แบบฟอร์มข้อมูล" hint="ฟอร์มที่ให้ผู้จัดการกรอกทุกเดือน เพื่อนำไปประกอบการคิดคอมมิชชั่น">
         <button onClick={() => setEditing(blank())} className="flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" />สร้างแบบฟอร์ม</button>
       </PageHeader>
       <div className="p-4 md:p-6 space-y-3 max-w-4xl">
@@ -468,9 +490,9 @@ function DataFormsAdminPage({ forms, profiles, businesses, ops }) {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="font-medium text-stone-800">{f.name}</h3>
-                    {f.active === false && <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-500">ปิดใช้</span>}
-                    {f.source === 'maruay-property' && <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-700">maruay-property</span>}
-                    {f.active !== false && f.assigneeUserId && (() => { const st = statusOf(f); return <span className={`text-[11px] px-1.5 py-0.5 rounded ${st.cls}`} title={st.title || ''}>งวด {periodLabel(formDuePeriod(f, now))}: {st.text}</span>; })()}
+                    {f.active === false && <span className="text-2xs px-1.5 py-0.5 rounded bg-stone-100 text-stone-500">ปิดใช้</span>}
+                    {f.source === 'maruay-property' && <span className="text-2xs px-1.5 py-0.5 rounded bg-sky-100 text-sky-700">maruay-property</span>}
+                    {f.active !== false && f.assigneeUserId && (() => { const st = statusOf(f); return <span className={`text-2xs px-1.5 py-0.5 rounded ${st.cls}`} title={st.title || ''}>งวด {periodLabel(formDuePeriod(f, now))}: {st.text}</span>; })()}
                   </div>
                   {f.description && <p className="text-sm text-stone-500 mt-0.5">{f.description}</p>}
                   <p className="text-xs text-stone-500 mt-1.5 flex items-center gap-1 flex-wrap"><UserCheck className="w-3.5 h-3.5 text-emerald-700" />ผู้กรอก: <b className={f.assigneeUserId ? 'text-stone-700' : 'text-amber-700'}>{profileName(profiles, f.assigneeUserId)}</b> · {bizName(businesses, f.businessId)} · {f.remind === false ? 'ปิดการเตือน' : dueRuleLabel(f)} · {fs.length} ช่อง{fs.some((x) => x.type === 'table') ? ` (ตาราง ${fs.filter((x) => x.type === 'table').length})` : ''}</p>
@@ -590,7 +612,7 @@ function FormEditorModal({ form, profiles, businesses, ops, onClose }) {
             {f.fields.map((x, i) => (
               <div key={x.key} className="border border-stone-200 rounded-lg p-3 bg-stone-50/60 space-y-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-500">{FIELD_TYPES.find((t) => t.value === x.type)?.label || x.type}</span>
+                  <span className="text-2xs px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-500">{FIELD_TYPES.find((t) => t.value === x.type)?.label || x.type}</span>
                   <input value={x.label} onChange={(e) => setField(i, { label: e.target.value })} className={`${smallCls} flex-1 min-w-[10rem] bg-white`} placeholder="ชื่อช่อง เช่น ค่าช้อนส้อม" />
                   {x.type === 'number' && <input value={x.unit || ''} onChange={(e) => setField(i, { unit: e.target.value })} className={`${smallCls} w-20 bg-white`} placeholder="หน่วย" />}
                   <label className="flex items-center gap-1 text-xs text-stone-600"><input type="checkbox" checked={!!x.required} onChange={(e) => setField(i, { required: e.target.checked })} className="accent-emerald-700" />จำเป็น</label>
@@ -644,8 +666,8 @@ function TableDefEditor({ field, onChange, smallCls }) {
         </div>
         <div>
           <div className="flex items-center justify-between mb-1"><span className="text-xs font-medium text-stone-600">แถว / รายการ ({rows.length})</span><button type="button" onClick={() => onChange({ rows: [...rows, { key: newKey('r'), label: '', sub: '', group: rows[rows.length - 1]?.group || '', hint: '' }] })} className="text-xs text-emerald-700 hover:underline flex items-center gap-1"><Plus className="w-3 h-3" />เพิ่มแถว</button></div>
-          {dynamic && <p className="text-[11px] text-stone-400 mb-1">ไม่กำหนดแถว = ผู้กรอกเพิ่มแถวเองได้ (เช่น รายชื่อผู้เช่าที่เข้า-ออก)</p>}
-          {!dynamic && <p className="text-[11px] text-stone-400 mb-1">กลุ่ม = หัวข้อรวมแถว (เช่น ค่าไฟ / ค่าน้ำ) · คำอธิบาย = ข้อความใต้ชื่อ (เช่น สถานที่) · หมายเหตุ = โชว์ตอนเอาเมาส์ชี้ (เช่น ที่อยู่)</p>}
+          {dynamic && <p className="text-2xs text-stone-400 mb-1">ไม่กำหนดแถว = ผู้กรอกเพิ่มแถวเองได้ (เช่น รายชื่อผู้เช่าที่เข้า-ออก)</p>}
+          {!dynamic && <p className="text-2xs text-stone-400 mb-1">กลุ่ม = หัวข้อรวมแถว (เช่น ค่าไฟ / ค่าน้ำ) · คำอธิบาย = ข้อความใต้ชื่อ (เช่น สถานที่) · หมายเหตุ = โชว์ตอนเอาเมาส์ชี้ (เช่น ที่อยู่)</p>}
           <div className="space-y-1">
             {rows.map((r, i) => (
               <div key={r.key} className="flex items-center gap-1 flex-wrap">

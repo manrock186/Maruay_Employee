@@ -27,7 +27,7 @@ function PositionsPage({ businesses, positions, employees, profile, activeBusine
   };
 
   if (!activeBusinessId) return (
-    <div className="h-full overflow-auto"><PageHeader title="ตำแหน่ง" /><div className="p-4 md:p-8"><EmptyState icon={Award} title="เลือกธุรกิจที่ sidebar" description="ตำแหน่งเป็นข้อมูลเฉพาะของแต่ละธุรกิจ — ต้องเลือกธุรกิจที่ sidebar ก่อน" /></div></div>
+    <div className="h-full overflow-auto"><PageHeader title="ตำแหน่ง" /><div className="p-4 md:p-8"><EmptyState icon={Award} title="เลือกธุรกิจที่จะดูก่อน" description="ตำแหน่งเป็นข้อมูลเฉพาะของแต่ละธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
   );
   const roots = bizPositions.filter((p) => !p.parentId);
   const shortages = bizPositions
@@ -98,13 +98,13 @@ function PositionTree({ positions, allPositions, employees, activeBusinessId, on
                 <Award className={`w-4 h-4 ${shortage > 0 ? 'text-amber-700' : 'text-emerald-700'}`} />
                 <div>
                   <div className="flex items-center gap-2 flex-wrap"><div className="font-medium text-stone-800">{pos.name}</div>
-                    {pos.department && <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-sky-100 text-sky-800 text-[10px] font-medium rounded-full"><Layers className="w-2.5 h-2.5" />{pos.department}</span>}
-                    {pos.crossZone && <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-medium rounded-full"><MapPin className="w-2.5 h-2.5" />ไม่จำกัดโซน</span>}
+                    {pos.department && <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-sky-100 text-sky-800 text-2xs font-medium rounded-full"><Layers className="w-2.5 h-2.5" />{pos.department}</span>}
+                    {pos.crossZone && <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-100 text-amber-800 text-2xs font-medium rounded-full"><MapPin className="w-2.5 h-2.5" />ไม่จำกัดโซน</span>}
                     {target > 0 && (
                       full
-                        ? <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-medium rounded-full"><CheckCircle2 className="w-2.5 h-2.5" />ครบ {count}/{target}</span>
+                        ? <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-100 text-emerald-800 text-2xs font-medium rounded-full"><CheckCircle2 className="w-2.5 h-2.5" />ครบ {count}/{target}</span>
                         : over > 0
-                          ? <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-sky-100 text-sky-800 text-[10px] font-medium rounded-full"><AlertCircle className="w-2.5 h-2.5" />เกิน {over} ({count}/{target})</span>
+                          ? <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-sky-100 text-sky-800 text-2xs font-medium rounded-full"><AlertCircle className="w-2.5 h-2.5" />เกิน {over} ({count}/{target})</span>
                           : <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 text-xs font-bold rounded-full"><AlertCircle className="w-3 h-3" />ขาด {shortage} คน ({count}/{target})</span>
                     )}
                   </div>
@@ -113,7 +113,7 @@ function PositionTree({ positions, allPositions, employees, activeBusinessId, on
                     <div className="mt-1.5 inline-flex items-start gap-1.5 px-2.5 py-1.5 bg-emerald-50 border border-emerald-200 rounded-lg">
                       <Wallet className="w-3.5 h-3.5 text-emerald-700 mt-0.5 flex-shrink-0" />
                       <div>
-                        <div className="text-[10px] font-medium text-emerald-700 uppercase tracking-wide">Standard Salary</div>
+                        <div className="text-2xs font-medium text-emerald-700 uppercase tracking-wide">Standard Salary</div>
                         <div className="text-xs text-stone-700 whitespace-pre-line">{pos.standardSalary}</div>
                       </div>
                     </div>

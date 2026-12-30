@@ -14,7 +14,7 @@ function ThemePicker({ current, onSelect }) {
   const cur = THEMES.find((t) => t.value === current) || THEMES[0];
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-emerald-100/80 hover:bg-emerald-900 hover:text-white transition-colors">
+      <button onClick={() => setOpen((o) => !o)} className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-emerald-50 hover:bg-emerald-900 hover:text-white transition-colors">
         <div className="flex -space-x-1">
           <span className="w-4 h-4 rounded-full border border-emerald-950" style={{ background: cur.primary }} />
           <span className="w-4 h-4 rounded-full border border-emerald-950" style={{ background: cur.accent }} />
@@ -35,7 +35,7 @@ function ThemePicker({ current, onSelect }) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium text-stone-800">{t.label}</div>
-                  <div className="text-[11px] text-stone-500">{t.desc}</div>
+                  <div className="text-2xs text-stone-500">{t.desc}</div>
                 </div>
                 {active && <Check className="w-4 h-4 text-emerald-600 flex-shrink-0" />}
               </button>

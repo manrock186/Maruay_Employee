@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Users, Plus, Edit2, X, Layers, Calendar, Save, CheckCircle2, Clock, FileText, Wallet, Calculator, TrendingUp, TrendingDown, Sparkles, GripVertical, AlertTriangle } from 'lucide-react';
+import { Users, Plus, Edit2, X, Layers, Calendar, Save, CheckCircle2, Clock, FileText, Wallet, Calculator, TrendingUp, TrendingDown, Sparkles, GripVertical, AlertTriangle, ChevronDown, Printer, PencilLine, KeyRound, ShieldCheck, UserPlus, List } from 'lucide-react';
 import { businessPositionId, businessBaseSalary, payrollBaseSalaryForBiz, salaryRateForBiz } from '../lib/business.js';
 import { dispName, isActive } from '../lib/format.js';
 import { monthlyHolidayQuota, holidayQuotaHint, isCalendarScheme } from '../lib/holidays.js';
@@ -12,7 +12,7 @@ import { roomRentMapFromPool, roomFeeDiffers, recurringTaskMapFromPool, missingR
 import { commissionEntryTotal } from '../lib/commission.js';
 import { printPayslip, printPayslips, printPayrollRegister } from '../lib/print.js';
 import { isProbationPeriod, probationCycle, effectiveBaseSalary, daysInMonth, prorationFactor, payrollBaseSalary } from '../lib/probation.js';
-import { FormField, EmptyState, PageHeader, Avatar, EditorRow } from '../ui/index.jsx';
+import { FormField, EmptyState, PageHeader, Avatar, EditorRow, Ring, StackSection, StatusChip } from '../ui/index.jsx';
 
 // ข้อความสรุปหยุดเกิน/ขาดของงวด (ใช้ทั้งโหมดกรอกเร็วและรายคน)
 //   excess > 0 → "เกิน 1.5 วัน → หัก 550.00"  ·  excess < 0 → "ขาด 1 วัน → เพิ่ม 366.67"  ·  0 → "ตรงโควต้า"
@@ -220,10 +220,6 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
     return p && p.status !== 'finalized' && roomFeeDiffers(roomRentMap[e.id], p.roomFee);
   }).length, [allEmployees, payrollByEmp, roomRentMap]);
 
-  if (!activeBusinessId) return (
-    <div className="h-full overflow-auto"><PageHeader title="เงินเดือน" /><div className="p-4 md:p-8"><EmptyState icon={Wallet} title="เลือกธุรกิจที่ sidebar" description="เงินเดือนคำนวณแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
-  );
-
   const bizName = businesses.find((b) => b.id === activeBusinessId)?.name;
   const business = businesses.find((b) => b.id === activeBusinessId);
   const yearOptions = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2];
@@ -287,6 +283,11 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [editingEmp, showPrintSlips]);
 
+  // ต้องอยู่หลัง hook ทุกตัว — เคยอยู่ข้างบน ทำให้หน้าพังตอนสลับไป "ทุกธุรกิจ" ระหว่างเปิดหน้านี้
+  if (!activeBusinessId) return (
+    <div className="h-full overflow-auto"><PageHeader title="เงินเดือน" /><div className="p-4 md:p-8"><EmptyState icon={Wallet} title="เลือกธุรกิจที่จะดูก่อน" description="เงินเดือนคำนวณแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
+  );
+
   const printReport = () => {
     printPayrollRegister({
       business,
@@ -297,74 +298,52 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
   };
 
   return (
-    <div className="h-full overflow-auto">
-      <PageHeader title="เงินเดือน" subtitle={`${bizName} — งวด ${MONTH_NAMES[month - 1]} ${year + 543} (จ่าย ${payMonthLabel(year, month)})`}>
-        <button onClick={() => setShowPrintSlips(true)} disabled={payrolls.length === 0} className="flex items-center gap-2 px-4 py-2 bg-white border border-stone-300 hover:bg-stone-50 disabled:opacity-50 disabled:cursor-not-allowed text-stone-700 rounded-lg text-sm font-medium">
-          <FileText className="w-4 h-4" /> พิมพ์สลิป
+    <div className="h-full overflow-auto bg-stone-100">
+      <PageHeader title="เงินเดือน" subtitle={bizName} hint={`งวด ${MONTH_NAMES[month - 1]} ${year + 543} (จ่าย ${payMonthLabel(year, month)})`}>
+        <button onClick={() => setShowPrintSlips(true)} disabled={payrolls.length === 0} title="พิมพ์สลิป" className="flex items-center gap-2 px-3 py-2 bg-white border border-stone-300 hover:bg-stone-50 disabled:opacity-50 disabled:cursor-not-allowed text-stone-700 rounded-lg text-sm font-medium">
+          <Printer className="w-5 h-5" /> สลิป
         </button>
-        <button onClick={printReport} disabled={allEmployees.length === 0} className="flex items-center gap-2 px-4 py-2 bg-white border border-stone-300 hover:bg-stone-50 disabled:opacity-50 disabled:cursor-not-allowed text-stone-700 rounded-lg text-sm font-medium">
-          <FileText className="w-4 h-4" /> พิมพ์รายงานรวม
+        <button onClick={printReport} disabled={allEmployees.length === 0} title="พิมพ์รายงานรวม" className="flex items-center gap-2 px-3 py-2 bg-white border border-stone-300 hover:bg-stone-50 disabled:opacity-50 disabled:cursor-not-allowed text-stone-700 rounded-lg text-sm font-medium">
+          <Printer className="w-5 h-5" /> รายงาน
         </button>
       </PageHeader>
       <div className="p-4 md:p-8">
-        {/* ตัวเลือกเดือน + สรุป */}
-        <div className="flex flex-wrap items-center gap-3 mb-4">
-          <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
-            {MONTH_NAMES.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-          </select>
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
-            {yearOptions.map((y) => <option key={y} value={y}>{y + 543}</option>)}
-          </select>
-          {/* สลับโหมด */}
-          <div className="inline-flex rounded-lg border border-stone-300 overflow-hidden">
-            <button onClick={() => setMode('quick')} className={`px-3 py-2 text-sm font-medium ${mode === 'quick' ? 'bg-emerald-900 text-white' : 'bg-white text-stone-600 hover:bg-stone-50'}`}>กรอกเร็ว</button>
-            <button onClick={() => setMode('list')} className={`px-3 py-2 text-sm font-medium ${mode === 'list' ? 'bg-emerald-900 text-white' : 'bg-white text-stone-600 hover:bg-stone-50'}`}>รายคน</button>
+        {/* สรุป: วงแหวนปิดงวด + ยอดจ่ายรวม · แถวล่าง = เดือน + โหมด */}
+        <section className="mb-4 bg-white rounded-2xl border border-stone-300 overflow-hidden">
+          <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <Ring icon={Wallet} value={finalizedCount} total={allEmployees.length} label="ปิดงวด" />
+            {payrolls.length < allEmployees.length && <StatusChip tone="soon" icon={PencilLine}>ยังไม่ทำ {allEmployees.length - payrolls.length}</StatusChip>}
+            <div className="text-right ml-auto"><div className="text-xs text-stone-600">จ่ายรวม</div><div className="text-2xl font-bold tabular-nums whitespace-nowrap text-stone-900">{fmtMoney(totalNet)}</div></div>
           </div>
-          <div className="flex-1" />
-          <div className="flex gap-3">
-            <div className="px-4 py-2 bg-white border border-stone-200 rounded-lg">
-              <div className="text-xs text-stone-500">ทำแล้ว</div>
-              <div className="text-sm font-semibold text-stone-800">{payrolls.length}/{allEmployees.length} คน {finalizedCount > 0 && <span className="text-emerald-600">(ปิดงวด {finalizedCount})</span>}</div>
-            </div>
-            <div className="px-4 py-2 bg-emerald-900 text-white rounded-lg">
-              <div className="text-xs text-emerald-200">ยอดจ่ายรวม</div>
-              <div className="text-sm font-semibold">{fmtMoney(totalNet)} ฿</div>
-            </div>
-          </div>
-        </div>
-
-        {mode === 'quick' && guestCandidates.length > 0 && (
-          <div className="mb-4 flex items-center gap-2 flex-wrap text-sm">
-            <span className="text-stone-500">งานเสริมไม่ประจำของคนต่างธุรกิจ:</span>
-            <select value="" onChange={(e) => addGuest(e.target.value)} className="px-3 py-1.5 border border-stone-300 rounded-lg bg-white text-sm">
-              <option value="">+ เพิ่มพนักงานต่างธุรกิจเข้าตาราง</option>
-              {guestCandidates.map((e) => <option key={e.id} value={e.id}>{homeOf(e)} · #{e.employeeNumber} {dispName(e)}</option>)}
+          <div className="p-2.5 border-t border-stone-200 flex flex-wrap items-center gap-2">
+            <select aria-label="เดือน" value={month} onChange={(e) => setMonth(Number(e.target.value))} className="flex-1 md:flex-none min-h-[44px] px-3 border border-stone-300 rounded-lg bg-white font-semibold">
+              {MONTH_NAMES.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
             </select>
-            <span className="text-xs text-stone-400">เพิ่มแล้วใส่งานเสริมที่ช่อง "รายการ" ของเขา แล้วกดบันทึก</span>
+            <select aria-label="ปี" value={year} onChange={(e) => setYear(Number(e.target.value))} className="min-h-[44px] px-3 border border-stone-300 rounded-lg bg-white font-semibold">
+              {yearOptions.map((y) => <option key={y} value={y}>{y + 543}</option>)}
+            </select>
+            {/* สลับโหมด */}
+            <div role="group" aria-label="โหมดทำเงินเดือน" className="basis-full md:basis-auto inline-flex rounded-lg border border-stone-300 overflow-hidden">
+              {[['quick', 'กรอกเร็ว', Calculator], ['list', 'รายคน', List]].map(([id, label, Icon]) => (
+                <button key={id} type="button" onClick={() => setMode(id)} aria-pressed={mode === id} className={`flex-1 md:flex-none min-h-[44px] px-4 flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap ${mode === id ? 'bg-emerald-900 text-white' : 'bg-white text-stone-700 hover:bg-stone-50'}`}><Icon className="w-5 h-5" aria-hidden="true" />{label}</button>
+              ))}
+            </div>
           </div>
-        )}
+        </section>
 
         {!ssoData.loading && !ssoData.ok && (
-          <div className="mb-4 bg-red-50 border border-red-300 rounded-xl px-4 py-3 text-sm text-red-800">
-            โหลดข้อมูลประกันสังคมไม่สำเร็จ — บันทึกเงินเดือนไม่ได้จนกว่าจะรีเฟรชหน้า
+          <div className="mb-4 bg-rose-700 text-white rounded-2xl px-4 py-3 flex items-center gap-3 font-medium">
+            <AlertTriangle className="w-6 h-6 shrink-0" aria-hidden="true" />โหลดประกันสังคมไม่ได้ บันทึกไม่ได้จนกว่าจะรีเฟรช
           </div>
         )}
-        {ssoMismatches.length > 0 && (
-          <div className="mb-4 flex items-center justify-between gap-3 flex-wrap bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-sm text-amber-900">
-            <span>ประกันสังคมของ {ssoMismatches.length} คนไม่ตรงสูตรปัจจุบัน (งวดที่ยังไม่ปิด) — เช่น สร้างก่อนปรับเพดาน 17,500 หรือเพิ่มทะเบียนทีหลัง</span>
-            <button onClick={recalcSso} disabled={ssoBusy} className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-white rounded-lg text-xs font-medium">{ssoBusy ? 'กำลังคำนวณ...' : 'คำนวณประกันสังคมใหม่'}</button>
-          </div>
-        )}
-        {!ssoLive && (
-          <div className="mb-4 bg-stone-50 border border-stone-200 rounded-xl px-4 py-2.5 text-xs text-stone-600">
-            งวดก่อน ต.ค. 2569 — ระบบไม่แก้ยอดประกันสังคมย้อนหลัง (ส่วนที่หักขาด บริษัทรับเอง)
-          </div>
-        )}
-        {finalizedSsoMismatch > 0 && (
-          <div className="mb-4 bg-stone-50 border border-stone-200 rounded-xl px-4 py-2.5 text-xs text-stone-600">
-            งวดที่ปิดแล้ว {finalizedSsoMismatch} คน มียอดประกันสังคมไม่ตรงสูตรปัจจุบัน — ไม่แก้ให้อัตโนมัติ (ปลดล็อกในหน้าแก้รายคนถ้าต้องการแก้)
-          </div>
-        )}
+        <div className="mb-4 space-y-3 empty:hidden">
+          {ssoMismatches.length > 0 && (
+            <StackSection icon={ShieldCheck} tone="soon" title="ประกันสังคมไม่ตรง" chips={<StatusChip tone="soon">{ssoMismatches.length} คน</StatusChip>}>
+              <p className="text-sm text-stone-700">เฉพาะงวดที่ยังไม่ปิด เช่น สร้างก่อนปรับเพดาน 17,500 หรือเพิ่มทะเบียนทีหลัง</p>
+              <button onClick={recalcSso} disabled={ssoBusy} className="mt-3 w-full md:w-auto min-h-[48px] px-4 bg-emerald-900 disabled:opacity-50 text-white rounded-lg text-sm font-semibold">{ssoBusy ? 'กำลังคำนวณ...' : 'คำนวณใหม่'}</button>
+            </StackSection>
+          )}
+        </div>
         {loading || ssoData.loading ? (
           <div className="text-center py-16 text-stone-400">กำลังโหลด...</div>
         ) : allEmployees.length === 0 ? (
@@ -384,13 +363,13 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
             {listRoomMismatch > 0 && (
               <div className="flex items-center justify-between gap-3 flex-wrap bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-sm text-amber-900">
                 <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4" />ค่าห้องของ {listRoomMismatch} คนไม่ตรงกับหน้าค่าห้องงวดนี้ — อัปเดตทีเดียวทั้งหมดได้ที่โหมดกรอกเร็ว</span>
-                <button onClick={() => setMode('quick')} className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-white rounded-lg text-xs font-medium">ไปโหมดกรอกเร็ว</button>
+                <button onClick={() => setMode('quick')} className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-lg text-xs font-medium">ไปโหมดกรอกเร็ว</button>
               </div>
             )}
             {listMissingRecurring > 0 && (
               <div className="flex items-center justify-between gap-3 flex-wrap bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-sm text-amber-900">
                 <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4" />งานเสริมประจำของ {listMissingRecurring} คนยังไม่อยู่ในเงินเดือนงวดนี้ — กด "แก้ไข" รายคนแล้วกด "ใส่ให้" หรือใส่ทีเดียวทั้งหมดที่โหมดกรอกเร็ว</span>
-                <button onClick={() => setMode('quick')} className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-white rounded-lg text-xs font-medium">ไปโหมดกรอกเร็ว</button>
+                <button onClick={() => setMode('quick')} className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-lg text-xs font-medium">ไปโหมดกรอกเร็ว</button>
               </div>
             )}
             {listRows.map((fr) => {
@@ -415,7 +394,7 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-mono text-xs text-stone-400">#{emp.employeeNumber}</span>
                       <span className="font-medium text-stone-800 truncate">{dispName(emp)}</span>
-                      {p?.status === 'finalized' && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-medium rounded"><CheckCircle2 className="w-2.5 h-2.5" />ปิดงวดแล้ว</span>}
+                      {p?.status === 'finalized' && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-100 text-emerald-700 text-2xs font-medium rounded"><CheckCircle2 className="w-2.5 h-2.5" />ปิดงวดแล้ว</span>}
                     </div>
                     <div className="text-sm text-stone-500 truncate">{isGuest ? <span className="text-orange-700">ต่างธุรกิจ · {homeOf(emp)} — งานเสริม/ค่าห้อง</span> : <>{pos?.name || 'ยังไม่กำหนดตำแหน่ง'} • ฐาน {fmtMoney(bizBase)} ฿</>}</div>
                   </div>
@@ -444,6 +423,26 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
             })}
           </div>
         )}
+        {/* เรื่องไม่ด่วน อยู่ท้ายหน้า */}
+        <div className="mt-4 space-y-3 empty:hidden">
+          {(!ssoLive || finalizedSsoMismatch > 0) && (
+            <StackSection icon={ShieldCheck} title="หมายเหตุประกันสังคม">
+              <div className="space-y-2 text-sm text-stone-700">
+                {!ssoLive && <p>งวดก่อน ต.ค. 2569 ระบบไม่แก้ยอดประกันสังคมย้อนหลัง (ส่วนที่หักขาด บริษัทรับเอง)</p>}
+                {finalizedSsoMismatch > 0 && <p>งวดที่ปิดแล้ว {finalizedSsoMismatch} คน ยอดไม่ตรงสูตรปัจจุบัน ระบบไม่แก้ให้เอง (ปลดล็อกในหน้าแก้รายคนถ้าต้องการแก้)</p>}
+              </div>
+            </StackSection>
+          )}
+          {mode === 'quick' && guestCandidates.length > 0 && (
+            <StackSection icon={UserPlus} title="เพิ่มคนต่างธุรกิจ">
+              <select value="" aria-label="เพิ่มพนักงานต่างธุรกิจ" onChange={(e) => addGuest(e.target.value)} className="w-full md:w-auto min-h-[44px] px-3 border border-stone-300 rounded-lg bg-white text-sm">
+                <option value="">เลือกคน</option>
+                {guestCandidates.map((e) => <option key={e.id} value={e.id}>{homeOf(e)} · #{e.employeeNumber} {dispName(e)}</option>)}
+              </select>
+              <p className="mt-2 text-sm text-stone-600">ใช้กับงานเสริมไม่ประจำ เพิ่มแล้วใส่งานเสริมในแถวของเขา แล้วกดบันทึก</p>
+            </StackSection>
+          )}
+        </div>
       </div>
 
       {editingEmp && (
@@ -730,7 +729,7 @@ function PayrollEditor({ employee, existing, existingItems, year, month, busines
           {locked && (
             <div className="flex items-center justify-between gap-2 px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-lg text-sm text-emerald-800">
               <div className="flex items-start gap-2"><CheckCircle2 className="w-4 h-4 mt-0.5" /><div>งวดนี้ปิดแล้ว — กด "แก้ไขงวดนี้" ถ้าคิดผิด/ต้องการแก้</div></div>
-              <button onClick={() => setUnlocked(true)} className="flex-shrink-0 flex items-center gap-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-white rounded-lg text-xs font-medium"><Edit2 className="w-3.5 h-3.5" />แก้ไขงวดนี้</button>
+              <button onClick={() => setUnlocked(true)} className="flex-shrink-0 flex items-center gap-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-lg text-xs font-medium"><Edit2 className="w-3.5 h-3.5" />แก้ไขงวดนี้</button>
             </div>
           )}
           {isFinalized && unlocked && (
@@ -762,7 +761,7 @@ function PayrollEditor({ employee, existing, existingItems, year, month, busines
             {existing && missingBonus.length > 0 && (
               <div className="mt-2 flex items-start justify-between gap-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
                 <div className="min-w-0"><b>งานเสริมประจำที่ยังไม่ใส่:</b> {missingBonus.map((t) => `${t.label} ${fmtMoney(t.amount)}`).join(' • ')}</div>
-                {!locked && <button type="button" onClick={addMissingBonus} className="flex-shrink-0 px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-white rounded-lg font-medium">ใส่ให้</button>}
+                {!locked && <button type="button" onClick={addMissingBonus} className="flex-shrink-0 px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-lg font-medium">ใส่ให้</button>}
               </div>
             )}
           </div>
@@ -789,7 +788,7 @@ function PayrollEditor({ employee, existing, existingItems, year, month, busines
             </EditorRow>
             <div className={`text-sm font-medium py-1 ${holidayTone(calc.holiday)}`}>
               {holidayBalanceText(calc.holiday)}
-              <span className="block text-[11px] font-normal text-stone-400">ค่าแรง/วัน {fmtMoney(calc.daily)} ฿ = เงินเดือนเต็มเดือน {fmtMoney(f.salaryRate)} ÷ 30</span>
+              <span className="block text-2xs font-normal text-stone-400">ค่าแรง/วัน {fmtMoney(calc.daily)} ฿ = เงินเดือนเต็มเดือน {fmtMoney(f.salaryRate)} ÷ 30</span>
             </div>
             <input disabled={locked} value={f.holidayNote} onChange={(e) => set('holidayNote', e.target.value)} placeholder="หมายเหตุวันหยุด เช่น ลาป่วย 2 วัน (ไม่บังคับ — เก็บไว้ดูตอนพิจารณาขึ้นเงินเดือน)" className="w-full mt-1 px-2 py-1.5 text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-100" />
           </div>
@@ -803,14 +802,14 @@ function PayrollEditor({ employee, existing, existingItems, year, month, busines
             {ssoOff && (
               <div className="flex items-center justify-between gap-2 -mt-1 mb-2 px-2 py-1.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
                 <span>ไม่ตรงสูตร — ตามสูตรควรเป็น {fmtMoney(ssoNow?.employee ?? 0)}</span>
-                {!locked && <button type="button" onClick={() => set('socialSecurity', ssoNow?.employee ?? 0)} className="px-2 py-0.5 bg-amber-500 hover:bg-amber-400 text-white rounded font-medium">ใช้ตามสูตร</button>}
+                {!locked && <button type="button" onClick={() => set('socialSecurity', ssoNow?.employee ?? 0)} className="px-2 py-0.5 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded font-medium">ใช้ตามสูตร</button>}
               </div>
             )}
             <EditorRow label="ค่าห้องพัก" hint={!existing && roomFeePrefill != null ? 'จากหน้าค่าห้อง (มิเตอร์) งวดนี้' : undefined}>{numInput('roomFee')}</EditorRow>
             {roomFeeDiffers(roomFeePrefill, f.roomFee) && (
               <div className="mb-2 flex items-start justify-between gap-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
                 <div className="min-w-0"><b>หน้าค่าห้องงวดนี้:</b> {fmtMoney(roomFeePrefill)} (ในเงินเดือน {fmtMoney(f.roomFee)})</div>
-                {!locked && <button type="button" onClick={() => set('roomFee', roomFeePrefill)} className="flex-shrink-0 px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-white rounded-lg font-medium">ใช้ยอดนี้</button>}
+                {!locked && <button type="button" onClick={() => set('roomFee', roomFeePrefill)} className="flex-shrink-0 px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-lg font-medium">ใช้ยอดนี้</button>}
               </div>
             )}
             <EditorRow label="รับผ่านบัญชี บ.วีเอสจง แล้ว" hint="เงินที่จ่ายไปแล้ว">{numInput('paidViaCompany')}</EditorRow>
@@ -836,7 +835,7 @@ function PayrollEditor({ employee, existing, existingItems, year, month, busines
 
         <div className="px-6 py-3 border-t border-stone-200 bg-stone-50 flex justify-end gap-2">
           {locked ? (
-            <button onClick={() => setUnlocked(true)} className="flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-white rounded-lg text-sm font-medium"><Edit2 className="w-4 h-4" />แก้ไขงวดนี้</button>
+            <button onClick={() => setUnlocked(true)} className="flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-lg text-sm font-medium"><Edit2 className="w-4 h-4" />แก้ไขงวดนี้</button>
           ) : isFinalized && unlocked ? (
             <>
               <button onClick={() => save(false)} disabled={saving} className="px-4 py-2 text-amber-700 hover:bg-amber-50 border border-amber-300 rounded-lg text-sm font-medium">บันทึก + เปิดเป็นร่าง</button>
@@ -856,7 +855,8 @@ function PayrollEditor({ employee, existing, existingItems, year, month, busines
 
 // ============ PAYROLL QUICK ENTRY (Spreadsheet / Cards) ============
 function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => '', positions, deptOrder, canReorder, onDirtyChange, findConflicts, payrollByEmp, itemsByPayroll, commissionMap, roomRentMap, recurringTaskMap, advanceMap, year, month, businessId, publicHolidays = [], ops, ssoCalc, ssoReady = true, ssoLive = true, onSaved, onOpenDetail }) {
-  const isMobile = useIsMobile();
+  const isMobile = useIsMobile(1023); // รวมจอพับที่กางและแท็บเล็ต: การ์ดแทนตาราง
+  const [openRows, setOpenRows] = useState(() => new Set()); // มือถือ: ทุกคนเป็นแถวเดียว (รูป ชื่อ ป้าย สุทธิ) กดเพื่อกางกรอก
   const [drafts, setDrafts] = useState({});
   const [touched, setTouched] = useState(() => new Set());
   const [itemsEmp, setItemsEmp] = useState(null);
@@ -1072,7 +1072,7 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
       <Layers className={`w-4 h-4 ${g.id === GUEST_GROUP ? 'text-orange-600' : 'text-emerald-700'}`} />
       <span className={`text-sm font-bold ${g.id === GUEST_GROUP ? 'text-orange-800' : 'text-emerald-900'}`}>{g.name}</span>
       <span className="text-sm text-stone-500">({g.rows.length} คน)</span>
-      {g.id === GUEST_GROUP && <span className="text-[11px] text-stone-400">สังกัดธุรกิจอื่น · งานเสริมที่นี่ − ค่าห้อง (ติดลบ = ต้องเก็บเงินจากเขา)</span>}
+      {g.id === GUEST_GROUP && <span className="text-2xs text-stone-400">สังกัดธุรกิจอื่น · งานเสริมที่นี่ − ค่าห้อง (ติดลบ = ต้องเก็บเงินจากเขา)</span>}
     </div>
   );
 
@@ -1134,7 +1134,7 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
   };
 
   // input ในตาราง — ตัวใหญ่ อ่านง่าย ขอบชัด (ผู้ใช้บอกว่าตารางเดิมขาวโล่ง ตัวเล็ก อ่านยาก)
-  const qInputCls = 'px-2 py-1 text-[15px] tabular-nums text-right text-stone-900 bg-white border border-stone-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 disabled:bg-stone-100 disabled:text-stone-400 disabled:shadow-none';
+  const qInputCls = 'px-2 py-1 text-sm tabular-nums text-right text-stone-900 bg-white border border-stone-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 disabled:bg-stone-100 disabled:text-stone-400 disabled:shadow-none';
   // สุทธิของแถว (ใช้รวมยอดรายแผนกที่หัวกลุ่ม)
   const netOf = (empId) => {
     const d = drafts[empId]; if (!d) return 0;
@@ -1177,7 +1177,7 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
           </span>
           <div className="text-stone-500 break-words">
             {it.label?.trim() || '—'}
-            {it.recurring && <span className="ml-1 px-1 rounded bg-amber-100 text-amber-800 text-[9px] align-middle" title="จากหน้างานเสริมประจำ">ประจำ</span>}
+            {it.recurring && <span className="ml-1 px-1 rounded bg-amber-100 text-amber-800 text-2xs align-middle" title="จากหน้างานเสริมประจำ">ประจำ</span>}
           </div>
         </div>
       );
@@ -1196,85 +1196,59 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
     return (
       <div className="leading-tight text-right" title={tip}>
         <div className={off ? 'text-amber-700 font-semibold' : amt ? 'text-red-600' : 'text-stone-300'}>{amt ? `−${fmtMoney(amt)}` : '—'}</div>
-        {Number(er) > 0 && <div className="text-[11px] text-stone-500">บริษัท {fmtMoney(er)}</div>}
-        {off && <div className="text-[11px] text-amber-700">สูตร {fmtMoney(c?.employee ?? 0)}</div>}
+        {Number(er) > 0 && <div className="text-2xs text-stone-500">บริษัท {fmtMoney(er)}</div>}
+        {off && <div className="text-2xs text-amber-700">สูตร {fmtMoney(c?.employee ?? 0)}</div>}
       </div>
     );
   };
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+      <div className="hidden lg:flex items-center justify-between mb-3 flex-wrap gap-2">
         <div className="text-sm text-stone-500">
           {touched.size > 0
             ? <span className="text-amber-700 font-medium">● แก้ไข {touched.size} คน ยังไม่บันทึก</span>
             : unsaved.length > 0
             ? <span className="text-orange-700 font-medium">● ยังไม่ได้บันทึกเงินเดือนงวดนี้ {unsaved.length} คน</span>
-            : `พิมพ์ตัวเลขในช่อง → กด Enter ลงคนถัดไป${canReorder ? (isMobile ? ' · แตะค้างที่ชื่อเพื่อสลับลำดับ' : ' · ลากไอคอนจุดหน้าชื่อเพื่อสลับลำดับ') : ''}`}
+            : isMobile ? '' : `พิมพ์ตัวเลขในช่อง → กด Enter ลงคนถัดไป${canReorder ? (isMobile ? ' · แตะค้างที่ชื่อเพื่อสลับลำดับ' : ' · ลากไอคอนจุดหน้าชื่อเพื่อสลับลำดับ') : ''}`}
           {noSalaryCount > 0 && <span className="ml-2 text-amber-600">({noSalaryCount} คนยังไม่ตั้งเงินเดือน)</span>}
         </div>
-        <button onClick={() => saveAll()} disabled={saving || pendingIds.size === 0} className="flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 disabled:bg-stone-300 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium">
+        <button onClick={() => saveAll()} disabled={saving || pendingIds.size === 0} className="hidden lg:flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 disabled:bg-stone-300 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium">
           <Save className="w-4 h-4" />{saving ? 'กำลังบันทึก...' : `บันทึกทั้งหมด${pendingIds.size > 0 ? ` (${pendingIds.size})` : ''}`}
         </button>
       </div>
 
-      {unsaved.length > 0 && (
-        <div className="mb-4 bg-orange-50 border border-orange-300 rounded-xl p-4">
-          <div className="text-sm font-medium text-orange-900 flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" />ยังไม่ได้บันทึกเงินเดือนงวดนี้ — {unsaved.length} คน</div>
-          <p className="text-xs text-orange-700 mt-0.5">ตัวเลขในตารางเป็นค่าตั้งต้นที่ยังไม่ได้บันทึก — รายงาน/สลิปจะขึ้นว่า "ยังไม่ได้ทำเงินเดือน" และคอมจะไม่เข้า · กด "บันทึกทั้งหมด" เพื่อบันทึกพร้อมกัน</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {unsaved.map((emp) => (
-              <span key={emp.id} className="text-xs bg-white rounded-lg px-2 py-1 border border-orange-100 text-stone-800"><span className="font-mono text-stone-400 mr-1">#{emp.employeeNumber}</span>{dispName(emp)}</span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {(roomMismatch.open.length > 0 || roomMismatch.locked.length > 0) && (
-        <div className="mb-4 bg-amber-50 border border-amber-300 rounded-xl p-4">
-          <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div className="min-w-0">
-              <div className="text-sm font-medium text-amber-900 flex items-center gap-1.5"><Sparkles className="w-4 h-4" />ค่าห้องไม่ตรงกับหน้าค่าห้องงวดนี้ — {roomMismatch.open.length + roomMismatch.locked.length} คน</div>
-              <p className="text-xs text-amber-700 mt-0.5">แถวเงินเดือนถูกสร้างก่อนจดมิเตอร์/แก้หน้าค่าห้อง ยอดเลยยังเป็นของเก่า — กดปุ่มเพื่ออัปเดตตามหน้าค่าห้องและบันทึกทันที</p>
+      <div className="mb-4 space-y-3 empty:hidden">
+        {isMobile && noSalaryCount > 0 && <StackSection icon={Wallet} tone="soon" title="ยังไม่ตั้งเงินเดือน" chips={<StatusChip tone="soon">{noSalaryCount} คน</StatusChip>}><p className="text-sm text-stone-700">ตั้งได้ที่หน้าพนักงาน กดแก้ไขที่คนนั้น</p></StackSection>}
+        {unsaved.length > 0 && (
+          <StackSection icon={Save} tone="soon" title="ยังไม่ได้บันทึก" chips={<StatusChip tone="soon">{unsaved.length} คน</StatusChip>}>
+            <p className="text-sm text-stone-700">ตัวเลขเป็นค่าตั้งต้น ยังไม่เข้ารายงานและสลิป กดบันทึกทั้งหมดเมื่อตรวจแล้ว</p>
+            <div className="mt-3 flex flex-wrap gap-1.5">{unsaved.map((emp) => <span key={emp.id} className="px-2.5 py-1 rounded-full bg-stone-100 text-sm text-stone-800">{dispName(emp)}</span>)}</div>
+          </StackSection>
+        )}
+        {(roomMismatch.open.length > 0 || roomMismatch.locked.length > 0) && (
+          <StackSection icon={KeyRound} tone="soon" title="ค่าห้องไม่ตรง" chips={<StatusChip tone="soon">{roomMismatch.open.length + roomMismatch.locked.length} คน</StatusChip>}>
+            <div className="divide-y divide-stone-200">
+              {[...roomMismatch.open, ...roomMismatch.locked.map((x) => ({ ...x, locked: true }))].map(({ emp, from, to, locked: isLocked }) => (
+                <div key={emp.id} className="py-2 text-sm"><div className="flex items-center justify-between gap-3"><span className="font-medium text-stone-800">{dispName(emp)}</span><span className="tabular-nums text-stone-600">{fmtMoney(from)} → <b className="text-stone-900">{fmtMoney(to)}</b></span></div>
+                  {isLocked && <div className="text-xs text-stone-600">ปิดงวดแล้ว แก้ที่ "รายคน" กด "แก้ไขงวดนี้"</div>}</div>
+              ))}
             </div>
-            {roomMismatch.open.length > 0 && (
-              <button onClick={applyRoomMismatch} disabled={saving} className="disabled:opacity-60 flex-shrink-0 flex items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-400 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" />{saving ? 'กำลังบันทึก...' : `อัปเดตค่าห้องทั้งหมด (${roomMismatch.open.length})`}</button>
-            )}
-          </div>
-          <div className="mt-2 space-y-1">
-            {[...roomMismatch.open, ...roomMismatch.locked.map((x) => ({ ...x, locked: true }))].map(({ emp, from, to, locked: isLocked }) => (
-              <div key={emp.id} className="flex items-start gap-2 text-xs bg-white rounded-lg px-3 py-1.5 border border-amber-100">
-                <span className="text-stone-800 font-medium whitespace-nowrap"><span className="font-mono text-stone-400 mr-1">#{emp.employeeNumber}</span>{dispName(emp)}</span>
-                <span className="text-stone-500 min-w-0">{fmtMoney(from)} → <b className="text-stone-800">{fmtMoney(to)}</b></span>
-                {isLocked && <span className="ml-auto whitespace-nowrap text-emerald-700">ปิดงวดแล้ว — เปิด "รายคน" กด "แก้ไขงวดนี้" เพื่อแก้</span>}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {(missingRecurring.open.length > 0 || missingRecurring.locked.length > 0) && (
-        <div className="mb-4 bg-amber-50 border border-amber-300 rounded-xl p-4">
-          <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div className="min-w-0">
-              <div className="text-sm font-medium text-amber-900 flex items-center gap-1.5"><Sparkles className="w-4 h-4" />งานเสริมประจำที่ยังไม่อยู่ในเงินเดือนงวดนี้ — {missingRecurring.open.length + missingRecurring.locked.length} คน</div>
-              <p className="text-xs text-amber-700 mt-0.5">แถวเงินเดือนถูกสร้างก่อนตั้งงานเสริมประจำของเดือนนี้ รายการเลยยังไม่เข้า — กดปุ่มเพื่อใส่ให้ทุกคน แล้วกด "บันทึกทั้งหมด"</p>
+            {roomMismatch.open.length > 0 && <button onClick={applyRoomMismatch} disabled={saving} className="mt-3 w-full md:w-auto min-h-[48px] px-4 bg-emerald-900 disabled:opacity-60 text-white rounded-lg text-sm font-semibold">{saving ? 'กำลังบันทึก...' : `อัปเดตค่าห้อง ${roomMismatch.open.length} คน`}</button>}
+          </StackSection>
+        )}
+        {(missingRecurring.open.length > 0 || missingRecurring.locked.length > 0) && (
+          <StackSection icon={Sparkles} tone="soon" title="งานเสริมยังไม่เข้า" chips={<StatusChip tone="soon">{missingRecurring.open.length + missingRecurring.locked.length} คน</StatusChip>}>
+            <div className="divide-y divide-stone-200">
+              {[...missingRecurring.open, ...missingRecurring.locked.map((x) => ({ ...x, locked: true }))].map(({ emp, tasks, locked: isLocked }) => (
+                <div key={emp.id} className="py-2 text-sm"><div className="font-medium text-stone-800">{dispName(emp)}</div><div className="text-stone-600">{tasks.map((t) => `${t.label} ${fmtMoney(t.amount)}`).join(' · ')}</div>
+                  {isLocked && <div className="text-xs text-stone-600">ปิดงวดแล้ว ใส่ที่ "รายคน" กด "แก้ไขงวดนี้"</div>}</div>
+              ))}
             </div>
-            {missingRecurring.open.length > 0 && (
-              <button onClick={applyMissingRecurring} className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-400 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" />ใส่ให้ทั้งหมด ({missingRecurring.open.length})</button>
-            )}
-          </div>
-          <div className="mt-2 space-y-1">
-            {[...missingRecurring.open, ...missingRecurring.locked.map((x) => ({ ...x, locked: true }))].map(({ emp, tasks, locked: isLocked }) => (
-              <div key={emp.id} className="flex items-start gap-2 text-xs bg-white rounded-lg px-3 py-1.5 border border-amber-100">
-                <span className="text-stone-800 font-medium whitespace-nowrap"><span className="font-mono text-stone-400 mr-1">#{emp.employeeNumber}</span>{dispName(emp)}</span>
-                <span className="text-stone-500 min-w-0">{tasks.map((t) => `${t.label} ${fmtMoney(t.amount)}`).join(' • ')}</span>
-                {isLocked && <span className="ml-auto whitespace-nowrap text-emerald-700">ปิดงวดแล้ว — เปิด "รายคน" กด "แก้ไขงวดนี้" เพื่อใส่</span>}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+            {missingRecurring.open.length > 0 && <button onClick={applyMissingRecurring} className="mt-3 w-full md:w-auto min-h-[48px] px-4 bg-emerald-900 text-white rounded-lg text-sm font-semibold">ใส่ให้ทั้งหมด {missingRecurring.open.length} คน</button>}
+          </StackSection>
+        )}
+      </div>
 
       {isMobile ? (
         /* ===== มือถือ: การ์ด ===== */
@@ -1292,44 +1266,46 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
             const dirty = touched.has(emp.id);
             const F = ({ label, field, hint }) => (
               <div className="flex items-center justify-between gap-2 py-1">
-                <span className="text-sm text-stone-600">{label}{hint && <span className="block text-[11px] text-stone-400">{hint}</span>}</span>
-                <input type="number" step="0.01" inputMode="decimal" disabled={locked} value={d[field] ?? ''} onChange={(e) => upd(emp.id, field, e.target.value)} onFocus={(e) => e.target.select()} className="w-28 px-2 py-1.5 text-sm text-right border border-stone-200 rounded focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-100" />
+                <span className="text-sm text-stone-600">{label}{hint && <span className="block text-2xs text-stone-400">{hint}</span>}</span>
+                <input type="number" step="0.01" inputMode="decimal" disabled={locked} value={d[field] ?? ''} onChange={(e) => upd(emp.id, field, e.target.value)} onFocus={(e) => e.target.select()} className="w-32 px-3 py-1.5 text-sm text-right tabular-nums border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-100" />
               </div>
             );
-            const D = ({ label, value, hint }) => (
-              <div className="flex items-center justify-between gap-2 py-1">
-                <span className="text-sm text-stone-600">{label}{hint && <span className="block text-[11px] text-stone-400">{hint}</span>}</span>
-                <span className="w-28 px-2 py-1.5 text-sm text-right text-stone-500">{Number(value) ? fmtMoney(value) : '—'}</span>
-              </div>
-            );
+            const toggleRow = () => setOpenRows((o) => { const n = new Set(o); if (n.has(emp.id)) n.delete(emp.id); else n.add(emp.id); return n; });
+            const open = openRows.has(emp.id);
+            const isNew = !dirty && pendingIds.has(emp.id);
             return (
-              <div key={emp.id} data-drag-id={emp.id} className={`bg-white rounded-xl border-2 p-4 ${dirty ? 'border-amber-300 bg-amber-50/20' : locked ? 'border-emerald-300' : 'border-stone-200'} ${dragClass(emp.id, empDrag.dragId, empDrag.overId)}`}>
-                <div className="flex items-center gap-3 mb-2" {...(canReorder ? empDrag.bindHandle(emp.id) : {})} title={canReorder ? 'แตะค้างเพื่อลากสลับลำดับ' : undefined}>
-                  {canReorder && <GripVertical className="w-4 h-4 text-stone-300 shrink-0 -ml-1" />}
-                  <Avatar photo={emp.photo} name={dispName(emp)} size={36} />
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium text-stone-800 truncate"><span className="font-mono text-xs text-stone-400 mr-1">#{emp.employeeNumber}</span>{dispName(emp)}</div>
-                    {guestIds.has(emp.id) && <div className="text-[11px] text-orange-700">ต่างธุรกิจ · {homeOf(emp)}</div>}
-                    <div className="text-xs text-stone-500">ฐาน {fmtMoney(d.baseSalary)} ฿ • {fmtMoney(calc.daily)}/วัน</div>
-                  </div>
-                  {locked && <span className="text-[10px] text-emerald-700 font-medium">ปิดงวดแล้ว</span>}
-                </div>
+              <div key={emp.id} data-drag-id={emp.id} className={`bg-white rounded-2xl border overflow-hidden ${dirty ? 'border-yellow-500' : 'border-stone-300'} ${dragClass(emp.id, empDrag.dragId, empDrag.overId)}`}>
+                <button type="button" onClick={toggleRow} aria-expanded={open} className="w-full min-h-[68px] px-3.5 py-2.5 flex items-center gap-3 text-left active:bg-stone-50">
+                  <span {...(canReorder ? empDrag.bindHandle(emp.id) : {})} title={canReorder ? 'แตะค้างที่รูปเพื่อลากสลับลำดับ' : undefined}><Avatar photo={emp.photo} name={dispName(emp)} size={44} /></span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-lg font-semibold leading-snug text-stone-800 truncate">{dispName(emp)}</span>
+                    <span className="flex flex-wrap gap-1.5 mt-0.5">
+                      {locked ? <StatusChip tone="done">ปิดแล้ว</StatusChip> : dirty || isNew ? <StatusChip tone="soon" icon={Save}>ยังไม่บันทึก</StatusChip> : <StatusChip icon={PencilLine}>ร่าง</StatusChip>}
+                      {itemCount(emp.id) > 0 && <StatusChip icon={Sparkles} label="รายการเพิ่มหรือหัก">{itemCount(emp.id)}</StatusChip>}
+                    </span>
+                  </span>
+                  <b className={`text-lg tabular-nums whitespace-nowrap ${calc.net < 0 ? 'text-red-700' : 'text-stone-900'}`}>{fmtMoney(calc.net)}</b>
+                  <ChevronDown aria-hidden="true" className={`w-6 h-6 shrink-0 text-stone-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+                </button>
+                {open && <div className="px-4 pt-2 pb-4 border-t border-stone-300">
+                <div className="pb-1 text-sm text-stone-600">#{emp.employeeNumber} · ฐาน {fmtMoney(d.baseSalary)} · {fmtMoney(calc.daily)}/วัน{guestIds.has(emp.id) && <span className="text-orange-800"> · ต่างธุรกิจ {homeOf(emp)}</span>}</div>
                 <div className="flex items-center justify-between gap-2 py-1">
-                  <span className="text-sm text-stone-600">หยุดจริง (วัน)<span className="block text-[11px] text-stone-400">โควต้า {d.holidayQuota}{isCalendarScheme(emp) ? ' (ตามปฏิทิน)' : ''}</span><span className={`block text-[11px] font-medium ${holidayTone(calc.holiday)}`}>{holidayBalanceText(calc.holiday, true)}</span></span>
-                  <input type="number" min="0" step="0.5" inputMode="decimal" disabled={locked} value={d.holidayDaysTaken ?? ''} onChange={(e) => upd(emp.id, 'holidayDaysTaken', e.target.value)} onFocus={(e) => e.target.select()} className="w-28 px-2 py-1.5 text-sm text-right border border-stone-200 rounded focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-100" />
+                  <span className="text-sm text-stone-700">หยุดจริง (วัน)<span className="block text-2xs text-stone-400">โควต้า {d.holidayQuota}{isCalendarScheme(emp) ? ' (ตามปฏิทิน)' : ''}</span><span className={`block text-2xs font-medium ${holidayTone(calc.holiday)}`}>{holidayBalanceText(calc.holiday, true)}</span></span>
+                  <input type="number" min="0" step="0.5" inputMode="decimal" disabled={locked} value={d.holidayDaysTaken ?? ''} onChange={(e) => upd(emp.id, 'holidayDaysTaken', e.target.value)} onFocus={(e) => e.target.select()} className="w-32 px-3 py-1.5 text-sm text-right tabular-nums border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-100" />
                 </div>
                 <div className="flex items-center justify-between gap-2 py-1">
                   <span className="text-sm text-stone-600">เบิกล่วงหน้า</span>
-                  <input type="number" step="0.01" inputMode="decimal" disabled={locked} value={quickAdvance(emp.id)} onChange={(e) => setQuickAdvance(emp.id, e.target.value)} onFocus={(e) => e.target.select()} className="w-28 px-2 py-1.5 text-sm text-right border border-stone-200 rounded focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-100" />
-                </div>
-                {D({ label: 'ค่าห้องพัก', value: d.roomFee, hint: 'แก้ที่หน้าค่าห้อง' })}
-                <div className="flex items-center justify-between gap-2 py-1">
-                  <span className="text-sm text-stone-600">ประกันสังคม<span className="block text-[11px] text-stone-400">แก้ที่หน้าแก้รายคน</span></span>
-                  <span className="w-28 px-2 py-1.5 text-sm">{ssoCellView(emp.id, d)}</span>
+                  <input type="number" step="0.01" inputMode="decimal" disabled={locked} value={quickAdvance(emp.id)} onChange={(e) => setQuickAdvance(emp.id, e.target.value)} onFocus={(e) => e.target.select()} className="w-32 px-3 py-1.5 text-sm text-right tabular-nums border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:bg-stone-100" />
                 </div>
                 {F({ label: 'รับจากวีเอสจง', field: 'paidViaCompany' })}
-                {D({ label: 'คอมมิชชั่น', value: d.commission, hint: 'แก้ที่หน้าคอมมิชชั่น' })}
-                <button onClick={() => setItemsEmp(emp)} disabled={locked} className="w-full mt-2 px-3 py-2 border border-stone-200 rounded-lg text-sm text-stone-600 hover:bg-stone-50 disabled:opacity-50">
+                {/* ยอดที่มาจากหน้าอื่น (ดูอย่างเดียว) รวมไว้แถวเดียว */}
+                <div className="mt-1.5 grid grid-cols-3 gap-2 rounded-lg bg-stone-50 px-3 py-2 text-sm tabular-nums">
+                  {[['ค่าห้อง', d.roomFee], ['คอมมิชชั่น', d.commission]].map(([label, v]) => (
+                    <div key={label} className="min-w-0"><div className="text-xs text-stone-500">{label}</div><div className="text-stone-800">{Number(v) ? fmtMoney(v) : '—'}</div></div>
+                  ))}
+                  <div className="min-w-0 text-right"><div className="text-xs text-stone-500">ประกันสังคม</div>{ssoCellView(emp.id, d)}</div>
+                </div>
+                <button onClick={() => setItemsEmp(emp)} disabled={locked} className="w-full mt-2 min-h-[44px] px-3 py-2 border border-stone-300 rounded-lg text-sm text-stone-700 hover:bg-stone-50 disabled:opacity-50">
                   {itemCount(emp.id) === 0 ? (
                     <span className="flex items-center justify-center gap-1.5"><Plus className="w-3.5 h-3.5" />งานเสริม/เบิก/หักอื่นๆ</span>
                   ) : (
@@ -1339,13 +1315,16 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
                     </>
                   )}
                 </button>
-                <div className="flex justify-between items-center mt-3 pt-3 border-t border-stone-100">
-                  <button onClick={() => onOpenDetail(emp)} className="text-xs text-stone-500 underline">ดูละเอียด/ปิดงวด</button>
-                  <div className="text-right"><span className="text-xs text-stone-400 mr-2">สุทธิ</span><span className={`font-bold ${calc.net < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{fmtMoney(calc.net)} ฿</span></div>
-                </div>
+                <button onClick={() => onOpenDetail(emp)} className="mt-3 w-full min-h-[48px] flex items-center justify-center gap-2 rounded-lg border border-emerald-800 text-sm font-semibold text-emerald-900"><Edit2 className="w-5 h-5" aria-hidden="true" />ดูละเอียด / ปิดงวด</button>
+                </div>}
               </div>
             );
           })}
+          {pendingIds.size > 0 && (
+            <div className="sticky bottom-0 z-20 -mx-4 px-4 py-2.5 bg-white border-t border-stone-200">
+              <button onClick={() => saveAll()} disabled={saving} className="w-full min-h-[48px] flex items-center justify-center gap-2 bg-emerald-900 disabled:bg-stone-300 text-white rounded-lg font-semibold"><Save className="w-5 h-5" />{saving ? 'กำลังบันทึก...' : `บันทึกทั้งหมด (${pendingIds.size} คน)`}</button>
+            </div>
+          )}
         </div>
       ) : (
         /* ===== Desktop: ตาราง grid =====
@@ -1353,8 +1332,8 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
            · คอลัมน์ "รายการ" กินที่ว่างที่เหลือ (ตัวเลขไม่กระจายห่างกัน) · หยุด: ช่องกรอก + โควต้า/ผลอยู่ข้างๆ (แถวเตี้ยลง)
            · หัวแผนกมีแถบสี + ยอดสุทธิรวมของแผนก */
         <div className="bg-white rounded-xl border border-stone-300 shadow-sm overflow-auto max-h-[calc(100vh-240px)]">
-          <table className="min-w-full text-[15px] tabular-nums">
-            <thead className="text-[13px] font-semibold text-white">
+          <table className="min-w-full text-sm tabular-nums">
+            <thead className="text-sm font-semibold text-white">
               <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:z-20 [&>th]:bg-emerald-900 [&>th]:py-2.5 [&>th]:whitespace-nowrap">
                 <th className="text-left px-3 !left-0 !z-30 min-w-[170px]">ชื่อ</th>
                 <th className="text-right px-3">ฐาน</th>
@@ -1400,8 +1379,8 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
                         )}
                         <button onClick={() => onOpenDetail(emp)} className="text-left min-w-0">
                           <div className="font-semibold text-stone-900 truncate max-w-[170px] hover:text-emerald-700"><span className="font-mono text-xs font-normal text-stone-400 mr-1">#{emp.employeeNumber}</span>{dispName(emp)}</div>
-                          {guestIds.has(emp.id) && <div className="text-[11px] text-orange-700 truncate max-w-[170px]">ต่างธุรกิจ · {homeOf(emp)}</div>}
-                          {locked && <span className="text-[11px] text-emerald-700 font-medium">ปิดงวดแล้ว</span>}
+                          {guestIds.has(emp.id) && <div className="text-2xs text-orange-700 truncate max-w-[170px]">ต่างธุรกิจ · {homeOf(emp)}</div>}
+                          {locked && <span className="text-2xs text-emerald-700 font-medium">ปิดงวดแล้ว</span>}
                         </button>
                       </div>
                     </td>
@@ -1424,7 +1403,7 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
                       <button onClick={() => setItemsEmp(emp)} disabled={locked} title="คลิกเพื่อแก้ไขรายการ" className="w-full text-left rounded-md px-2 py-1 hover:bg-white hover:ring-1 hover:ring-stone-300 disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:ring-0">
                         {ic === 0
                           ? <span className="inline-flex items-center gap-1 text-sm text-stone-400"><Plus className="w-4 h-4" />เพิ่มรายการ</span>
-                          : <div className="text-[13px] flex flex-wrap gap-x-4 gap-y-1">{itemLines(emp.id)}</div>}
+                          : <div className="text-sm flex flex-wrap gap-x-4 gap-y-1">{itemLines(emp.id)}</div>}
                       </button>
                     </td>
                     <td className={`px-4 py-1.5 text-right text-base font-bold ${calc.net < 0 ? 'text-red-600' : 'text-emerald-800'} whitespace-nowrap sticky right-0 z-10 border-l border-stone-200 ${dirty ? 'bg-amber-100' : locked ? 'bg-emerald-100' : 'bg-emerald-50'}`}>{fmtMoney(calc.net)}</td>
@@ -1476,7 +1455,7 @@ function PayrollItemsModal({ employee, draft, pastBonusLabels, priceMaps = {}, o
           <div className="bg-emerald-50/50 rounded-xl p-3">
             {pastBonusLabels && pastBonusLabels.length > 0 && (
               <div className="mb-2">
-                <div className="text-[11px] text-stone-500 mb-1">เลือกงานที่เคยทำ:</div>
+                <div className="text-2xs text-stone-500 mb-1">เลือกงานที่เคยทำ:</div>
                 <div className="flex flex-wrap gap-1.5">
                   {pastBonusLabels.map((lbl) => {
                     const used = bonusTasks.some((b) => b.label === lbl);

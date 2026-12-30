@@ -1,189 +1,106 @@
 import React, { useState, useEffect } from 'react';
-import { Users, Building2, Settings, LogOut, X, Home, Shield, Eye, Network, User, KeyRound, Crown, Award, Clock, Wallet, Banknote, Percent, Sparkles, ClipboardList, FileText, ChevronDown, Calculator, Layers, Receipt } from 'lucide-react';
+import { Users, LogOut, X, Eye, User, Crown, ChevronDown } from 'lucide-react';
 import { supabase } from '../supabase.js';
 import { ThemePicker } from './ThemePicker.jsx';
 import { PushToggle } from './PushToggle.jsx';
 
 // ตัวเลขแจ้งเตือนท้ายเมนู (เช่น ฟอร์มที่ยังไม่ส่งเดือนนี้)
-const Badge = ({ n, active }) => (n > 0 ? <span className={`min-w-[18px] h-[18px] px-1 text-[10px] font-bold rounded-full flex items-center justify-center ${active ? 'bg-emerald-950 text-amber-400' : 'bg-rose-500 text-white'}`}>{n}</span> : null);
+const Badge = ({ n, active }) => (n > 0 ? <span className={`min-w-[22px] h-[22px] px-1.5 text-2xs font-bold rounded-full flex items-center justify-center ${active ? 'bg-emerald-950 text-amber-400' : 'bg-rose-600 text-white'}`}>{n}</span> : null);
 
 // ============ SIDEBAR ============
-function Sidebar({ view, setView, profile, businesses, zones, activeBusinessId, setActiveBusinessId, notiBell, onThemeChange, myFormCount = 0, myFormsPending = 0, open, onClose }) {
-  const isOwner = profile.isOwner;
-  const isBM = profile.isBM;
-  const isZM = profile.isZM;
-  const isViewer = profile.isViewer;
-  const canManageBiz = isOwner || isBM;
+// จอคอม = เมนูข้างค้างไว้ · มือถือ = เลื่อนออกมาเมื่อกดปุ่ม "เมนู" ที่แถบล่าง (รวมทุกเมนู + เลือกธุรกิจ + ธีม + ออกจากระบบ · เลื่อนทั้งแผ่น)
+function Sidebar({ view, setView, profile, groups, businesses, accessibleBiz, activeBusinessId, setActiveBusinessId, onThemeChange, myFormCount = 0, open, onClose }) {
+  const { isOwner, isBM, isZM, isViewer } = profile;
   const roleLabel = isOwner ? 'เจ้าของระบบ' : isBM ? 'หัวหน้าธุรกิจ' : isZM ? 'หัวหน้าโซน' : isViewer ? 'ผู้ดู' : 'รออนุมัติ';
   const RoleIcon = isOwner ? Crown : isViewer ? Eye : User;
-  // สิทธิ์เข้าถึงเมนูรายคน (ทับ role เดิม — จำกัดได้ ไม่เกินสิทธิ์ role) — เจ้าของไม่ถูกจำกัด, "ภาพรวม" เข้าได้เสมอ
-  const allowedViewSet = (!isOwner && Array.isArray(profile.allowedViews)) ? new Set([...profile.allowedViews, 'dashboard']) : null;
-  const navAllowed = (id) => (allowedViewSet ? allowedViewSet.has(id) : true);
-  // ---- กลุ่ม "เงินเดือน": ทุกหน้าที่เอาข้อมูลมาประกอบคิดเงินเดือน รวมอยู่ใต้หัวข้อเดียว (พับ/กางได้) ----
-  // คนที่ไม่มีสิทธิ์เงินเดือนไม่เห็นหัวข้อ "เงินเดือน" (เขาไม่ควรรู้ด้วยซ้ำว่าหน้าพวกนี้ไปคิดเงินเดือน) → เมนูย่อยที่เขาเข้าได้โชว์แบบแบนเหมือนเดิม
-  const PAY_ITEMS = [
-    { id: 'payroll', label: 'ทำเงินเดือน', icon: Calculator, show: profile.canManagePayroll && navAllowed('payroll') },
-    { id: 'sso', label: 'ประกันสังคม', icon: Shield, show: profile.canManagePayroll && navAllowed('payroll') },
-    { id: 'commission', label: 'คอมมิชชั่น', icon: Percent, show: profile.canManagePayroll && navAllowed('commission') },
-    { id: 'pool2', label: 'คอมก้อนที่ 2 (ค่าเช่า)', icon: Layers, show: profile.canManagePayroll && navAllowed('commission') },
-    { id: 'advances', label: 'เบิกเงิน', icon: Banknote, show: profile.canManagePayroll && (isOwner || (isBM && navAllowed('advances'))) },
-    // "ไม่เห็นเงินเดือน" = ซ่อน เงินเดือน/คอมมิชชั่น/เบิกเงิน · ค่าห้องพนักงาน + งานเสริมประจำ (ไม่โชว์ยอดเงิน) ยังเห็น
-    { id: 'roomrent', label: 'ค่าห้องพนักงาน', icon: KeyRound, show: (isOwner || (isBM && navAllowed('roomrent'))) },
-    { id: 'recurringtasks', label: 'งานเสริมประจำ', icon: Sparkles, show: (isOwner || (isBM && navAllowed('recurringtasks'))) },
-    // "ส่งข้อมูล" โชว์ตามการมอบหมายรายบัญชี (ไม่ขึ้นกับ role/เมนูที่เปิด) — เจ้าของเห็นเสมอเพื่อกรอกแทน/ตรวจ
-    { id: 'myforms', label: 'ส่งข้อมูล', icon: ClipboardList, show: isOwner || myFormCount > 0, badge: myFormsPending },
-    { id: 'dataforms', label: 'แบบฟอร์มข้อมูล', icon: FileText, show: isOwner },
-  ];
-  const payVisible = PAY_ITEMS.filter((i) => i.show !== false);
-  const grouped = !!profile.canManagePayroll && payVisible.length > 0;
-  const payIds = new Set(PAY_ITEMS.map((i) => i.id));
-  const inPayGroup = payIds.has(view);
-  const [payOpen, setPayOpen] = useState(() => inPayGroup);
+  // กลุ่ม "เงินเดือน" พับ/กางได้ · จอคอมเริ่มแบบพับ · มือถือเริ่มแบบกาง (เลื่อนดูได้ ไม่ต้องกดหา)
+  const inPayGroup = groups.some((g) => g.collapsible && g.items.some((i) => i.id === view));
+  const [payOpen, setPayOpen] = useState(() => inPayGroup || (typeof window !== 'undefined' && window.innerWidth < 1024));
   // เปิดหน้าในกลุ่ม (เช่น กดจากแจ้งเตือน/ภาพรวม) → กางให้เห็นว่าอยู่ตรงไหน
   useEffect(() => { if (inPayGroup) setPayOpen(true); }, [inPayGroup]);
-  const payBadge = payVisible.reduce((s, i) => s + (i.badge || 0), 0);
-
-  const NAV_ITEMS = [
-    { id: 'dashboard', label: 'ภาพรวม', icon: Home },
-    // โชว์ให้คนที่เห็นการ์ดบิลในหน้าภาพรวมอยู่แล้ว (ไม่ขึ้นกับเมนูที่เปิดรายคน) · เห็นมิเตอร์ไหน = RLS
-    { id: 'bills', label: 'บิลน้ำไฟ', icon: Receipt, show: canManageBiz || myFormCount > 0 },
-    { id: 'businesses', label: 'ธุรกิจและโซน', icon: Building2, show: canManageBiz && navAllowed('businesses') },
-    { id: 'positions', label: 'ตำแหน่ง', icon: Award, show: navAllowed('positions') },
-    { id: 'employees', label: 'พนักงาน', icon: Users, show: navAllowed('employees') },
-    { id: 'orgchart', label: 'แผนผังองค์กร', icon: Network, show: navAllowed('orgchart') },
-    ...(grouped
-      ? [{ id: 'paygroup', group: true, label: 'เงินเดือน', icon: Wallet, children: payVisible, badge: payOpen ? 0 : payBadge }]
-      : PAY_ITEMS),
-    { id: 'users', label: 'ผู้ใช้ระบบ', icon: Shield, show: isOwner },
-    { id: 'auditlog', label: 'ประวัติการแก้ไข', icon: Clock, show: isOwner },
-    { id: 'settings', label: 'ตั้งค่า', icon: Settings, show: isOwner },
-  ];
-
-  // ธุรกิจที่ user เลือกได้
-  const accessibleBiz = (() => {
-    if (isOwner) return businesses;
-    if (isBM) return businesses.filter((b) => (profile.businessIds || []).includes(b.id));
-    if (isZM) {
-      const bizIds = new Set((zones || []).filter((z) => (profile.zoneIds || []).includes(z.id)).map((z) => z.businessId));
-      return businesses.filter((b) => bizIds.has(b.id));
-    }
-    if (isViewer) {
-      const hasScope = profile.businessIds.length > 0 || profile.zoneIds.length > 0;
-      if (!hasScope) return businesses;
-      const bizIds = new Set([
-        ...profile.businessIds,
-        ...(zones || []).filter((z) => profile.zoneIds.includes(z.id)).map((z) => z.businessId),
-      ]);
-      return businesses.filter((b) => bizIds.has(b.id));
-    }
-    return businesses;
-  })();
 
   const navClick = (id) => {
     setView(id);
     if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) onClose?.();
   };
 
+  const row = (active) => `w-full min-h-[48px] lg:min-h-[42px] flex items-center gap-3 px-3 py-2 rounded-lg text-base lg:text-sm text-left transition-colors ${active ? 'bg-amber-500 text-emerald-950 font-semibold' : 'text-emerald-50 hover:bg-emerald-900 hover:text-white'}`;
+  // เมนูย่อย: มือถือ = ตารางไอคอน 3 ช่อง คำสั้นใต้ไอคอน · จอคอม = แถวเดิม
+  const tile = (active) => `relative min-w-0 min-h-[84px] lg:min-h-[42px] flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:gap-3 px-1 lg:px-3 py-2 rounded-xl lg:rounded-lg text-xs lg:text-sm text-center lg:text-left transition-colors ${active ? 'bg-amber-500 text-emerald-950 font-semibold' : 'bg-emerald-900 lg:bg-transparent text-white lg:text-emerald-50 hover:bg-emerald-800 lg:hover:bg-emerald-900'}`;
+  const activeBiz = activeBusinessId ? businesses.find((b) => b.id === activeBusinessId) : null;
+
   return (
-    <aside className={`w-64 bg-emerald-950 text-emerald-50 flex flex-col h-screen z-50 transition-transform duration-200 ease-out
-      fixed inset-y-0 left-0 ${open ? 'translate-x-0' : '-translate-x-full'}
+    <aside className={`w-[86vw] max-w-[340px] lg:w-64 bg-emerald-950 text-emerald-50 flex flex-col h-app overflow-y-auto lg:overflow-visible z-50 transition-transform duration-200 ease-out
+      fixed inset-y-0 left-0 ${open ? 'translate-x-0' : '-translate-x-full invisible lg:visible'}
       lg:static lg:z-auto lg:translate-x-0 ${open ? 'lg:flex' : 'lg:hidden'}`}>
-      <div className="p-5 border-b border-emerald-900">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-amber-500 flex items-center justify-center">
-            <Users className="w-5 h-5 text-emerald-950" strokeWidth={2.5} />
-          </div>
-          <div className="flex-1">
-            <div className="font-semibold text-white text-sm">ระบบพนักงาน</div>
-            <div className="text-xs text-emerald-300/70">Employee System</div>
-          </div>
-          {notiBell}
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-emerald-900 text-emerald-100/80 lg:hidden" aria-label="ปิดเมนู"><X className="w-5 h-5" /></button>
+      <div className="px-4 py-3.5 border-b border-emerald-900 flex items-center gap-3">
+        <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center flex-shrink-0 overflow-hidden">
+          {activeBiz?.logo ? <img src={activeBiz.logo} alt="" className="w-full h-full object-contain" /> : <Users className="w-5 h-5 text-emerald-900" strokeWidth={2.5} />}
         </div>
+        <div className="flex-1 min-w-0">
+          <div className="font-semibold text-white">ระบบพนักงาน</div>
+          <div className="text-xs text-emerald-200 truncate">{activeBiz ? activeBiz.name : isOwner ? 'ทุกธุรกิจ' : ''}</div>
+        </div>
+        <button onClick={onClose} className="w-11 h-11 -mr-2 flex items-center justify-center rounded-lg hover:bg-emerald-900 text-emerald-50 lg:hidden" aria-label="ปิดเมนู"><X className="w-6 h-6" /></button>
       </div>
-      {(() => {
-        const activeBiz = activeBusinessId ? businesses.find((b) => b.id === activeBusinessId) : null;
-        if (!activeBiz) return null;
-        return (
-          <div className="px-3 pt-3">
-            <div className="flex items-center gap-2.5 px-2.5 py-2 bg-emerald-900/60 rounded-lg">
-              <div className="w-9 h-9 rounded-lg bg-white/95 flex items-center justify-center flex-shrink-0 overflow-hidden">
-                {activeBiz.logo ? <img src={activeBiz.logo} alt={activeBiz.name} className="w-full h-full object-contain" /> : <Building2 className="w-5 h-5 text-emerald-800" />}
-              </div>
-              <div className="min-w-0">
-                <div className="text-[10px] text-emerald-300/70">ธุรกิจที่กำลังดู</div>
-                <div className="text-sm text-white font-medium truncate">{activeBiz.name}</div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
       {accessibleBiz.length > 1 && (
         <div className="p-3 border-b border-emerald-900">
-          <label className="block text-xs text-emerald-300/70 mb-1.5 px-1">เปลี่ยนธุรกิจ</label>
-          <select value={activeBusinessId || ''} onChange={(e) => setActiveBusinessId(e.target.value)} className="w-full px-3 py-2 bg-emerald-900 border border-emerald-800 rounded-lg text-sm text-white focus:outline-none focus:border-amber-500">
-            {isOwner && <option value="">🌐 ทุกธุรกิจ (ภาพรวม)</option>}
+          <label htmlFor="sidebar-biz" className="block text-xs text-emerald-200 mb-1.5 px-1">ดูของธุรกิจ</label>
+          <select id="sidebar-biz" value={activeBusinessId || ''} onChange={(e) => setActiveBusinessId(e.target.value)} className="w-full min-h-[44px] px-3 py-2 bg-emerald-900 border border-emerald-700 rounded-lg text-sm text-white focus:outline-none focus:border-amber-500">
+            {isOwner && <option value="">ทุกธุรกิจ</option>}
             {accessibleBiz.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         </div>
       )}
-      <nav className="flex-1 min-h-0 overflow-y-auto p-3 space-y-0.5">
-        {NAV_ITEMS.map((item) => {
-          if (item.show === false) return null;
-          const Icon = item.icon;
-          if (item.group) {
-            // หัวข้อกลุ่ม: กดเพื่อพับ/กาง · พับอยู่แต่หน้าปัจจุบันอยู่ในกลุ่ม → หัวข้อเป็นสีเหลืองพร้อมชื่อหน้าย่อย ให้รู้ว่าอยู่ตรงไหน
-            const activeChild = item.children.find((c) => c.id === view);
-            const headActive = !!activeChild && !payOpen;
-            return (
-              <div key={item.id}>
-                <button onClick={() => setPayOpen((o) => !o)} aria-expanded={payOpen} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${headActive ? 'bg-amber-500 text-emerald-950 font-medium shadow-lg shadow-amber-500/20' : 'text-emerald-100/80 hover:bg-emerald-900 hover:text-white'}`}>
-                  <Icon className="w-4 h-4" />
-                  <span className="flex-1 text-left">{item.label}{headActive && <span className="text-xs font-normal opacity-80"> · {activeChild.label}</span>}</span>
-                  <Badge n={item.badge} active={headActive} />
-                  <ChevronDown className={`w-4 h-4 transition-transform ${payOpen ? 'rotate-180' : ''} ${headActive ? '' : 'opacity-60'}`} />
-                </button>
-                {payOpen && (
-                  <div className="ml-5 pl-2 border-l border-emerald-800/80 mt-0.5 mb-1 space-y-0.5">
-                    {item.children.map((c) => {
-                      const CIcon = c.icon;
-                      const active = view === c.id;
-                      return (
-                        <button key={c.id} onClick={() => navClick(c.id)} className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] transition-all ${active ? 'bg-amber-500 text-emerald-950 font-medium shadow-lg shadow-amber-500/20' : 'text-emerald-100/75 hover:bg-emerald-900 hover:text-white'}`}>
-                          <CIcon className="w-3.5 h-3.5" />
-                          <span className="flex-1 text-left">{c.label}</span>
-                          <Badge n={c.badge} active={active} />
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          }
-          const active = view === item.id;
+      <nav aria-label="เมนูทั้งหมด" className="flex-none lg:flex-1 lg:min-h-0 lg:overflow-y-auto px-3 pb-3 pt-1">
+        {groups.map((g) => {
+          const GIcon = g.icon;
+          const shut = g.collapsible && !payOpen;
+          const activeChild = g.items.find((c) => c.id === view);
+          const badge = shut ? g.items.reduce((n, c) => n + (c.badge || 0), 0) : 0;
           return (
-            <button key={item.id} onClick={() => navClick(item.id)} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${active ? 'bg-amber-500 text-emerald-950 font-medium shadow-lg shadow-amber-500/20' : 'text-emerald-100/80 hover:bg-emerald-900 hover:text-white'}`}>
-              <Icon className="w-4 h-4" />
-              <span className="flex-1 text-left">{item.label}</span>
-              <Badge n={item.badge} active={active} />
-            </button>
+            <div key={g.id} className="pt-2">
+              {g.collapsible ? (
+                // หัวข้อกลุ่ม: กดเพื่อพับ/กาง · พับอยู่แต่หน้าปัจจุบันอยู่ในกลุ่ม → หัวข้อเป็นสีเหลืองพร้อมชื่อหน้าย่อย ให้รู้ว่าอยู่ตรงไหน
+                <button onClick={() => setPayOpen((o) => !o)} aria-expanded={payOpen} className={row(shut && activeChild)}>
+                  <GIcon className="w-5 h-5 shrink-0" />
+                  <span className="flex-1">{g.title}{shut && activeChild && <span className="text-xs font-normal"> · {activeChild.label}</span>}</span>
+                  <Badge n={badge} active={shut && activeChild} />
+                  <ChevronDown className={`w-5 h-5 transition-transform ${payOpen ? 'rotate-180' : ''}`} />
+                </button>
+              ) : g.title && <div className="px-3 pt-1.5 pb-1 text-xs text-emerald-200">{g.title}</div>}
+              {!shut && (
+                <div className={`grid grid-cols-3 gap-2 lg:block ${g.collapsible ? 'lg:ml-5 lg:pl-2 lg:border-l border-emerald-700' : ''}`}>
+                  {g.items.map((c) => {
+                    const CIcon = c.icon;
+                    const active = view === c.id;
+                    return (
+                      <button key={c.id} onClick={() => navClick(c.id)} aria-current={active ? 'page' : undefined} className={tile(active)}>
+                        <CIcon className="w-7 h-7 lg:w-5 lg:h-5 shrink-0" aria-hidden="true" />
+                        {c.short ? <><span className="lg:hidden leading-snug">{c.short}</span><span className="hidden lg:block flex-1">{c.label}</span></> : <span className="lg:flex-1 leading-snug">{c.label}</span>}
+                        <span className="absolute top-1.5 right-1.5 lg:static"><Badge n={c.badge} active={active} /></span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           );
         })}
       </nav>
-      <div className="p-3 border-t border-emerald-900">
-        <div className="flex items-center gap-3 px-3 py-2 mb-2">
+      <div className="px-3 py-2 border-t border-emerald-900">
+        <div className="flex items-center gap-3 px-3 py-1.5">
           <div className="w-9 h-9 rounded-full bg-emerald-800 flex items-center justify-center">
             <RoleIcon className={`w-4 h-4 ${isOwner ? 'text-amber-400' : 'text-emerald-200'}`} />
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-sm text-white truncate">{profile.name || 'ผู้ใช้'}</div>
-            <div className="text-xs text-emerald-300/70">{roleLabel}</div>
+            <div className="text-xs text-emerald-200">{roleLabel}</div>
           </div>
         </div>
         <ThemePicker current={profile.theme} onSelect={onThemeChange} />
         {(isOwner || isBM || myFormCount > 0) && <PushToggle userId={profile.id} />}
-        <button onClick={() => supabase.auth.signOut()} className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-emerald-100/80 hover:bg-emerald-900 hover:text-white transition-colors">
+        <button onClick={() => supabase.auth.signOut()} className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-emerald-50 hover:bg-emerald-900 hover:text-white transition-colors">
           <LogOut className="w-4 h-4" />
           <span>ออกจากระบบ</span>
         </button>

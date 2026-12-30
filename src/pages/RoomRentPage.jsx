@@ -112,8 +112,8 @@ function RoomRentPage({ businesses, employees, activeBusinessId, ops }) {
                   <th className="px-2 py-2 font-medium text-left min-w-[200px]">ผู้พัก</th>
                   <th className="px-2 py-2 font-medium w-24">ค่าเช่า</th>
                   <th className="px-2 py-2 font-medium w-24">ค่าน้ำเหมา</th>
-                  <th className="px-2 py-2 font-medium w-28">มิเตอร์ก่อน{prevDate ? <div className="font-normal text-[10px]">{fmt(prevDate)}</div> : null}</th>
-                  <th className="px-2 py-2 font-medium w-28">มิเตอร์ปัจจุบัน{currDate ? <div className="font-normal text-[10px]">{fmt(currDate)}</div> : null}</th>
+                  <th className="px-2 py-2 font-medium w-28">มิเตอร์ก่อน{prevDate ? <div className="font-normal text-2xs">{fmt(prevDate)}</div> : null}</th>
+                  <th className="px-2 py-2 font-medium w-28">มิเตอร์ปัจจุบัน{currDate ? <div className="font-normal text-2xs">{fmt(currDate)}</div> : null}</th>
                   <th className="px-2 py-2 font-medium w-16">ใช้ไป</th>
                   <th className="px-2 py-2 font-medium w-16">/หน่วย</th>
                   <th className="px-2 py-2 font-medium w-24">ค่าไฟรวม</th>
@@ -138,10 +138,10 @@ function RoomRentPage({ businesses, employees, activeBusinessId, ops }) {
                         <input value={r.occupantText} onChange={(e) => setRoom(r.id, { occupantText: e.target.value })} className="w-full px-2 py-1.5 border border-stone-200 rounded" placeholder="เช่น 2 คน / ว่าง" />
                         <div className="flex flex-wrap items-center gap-1 mt-1">
                           {occ.map((id) => (
-                            <span key={id} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-emerald-100 text-emerald-800 text-[11px] rounded">{empName(id)}<button onClick={() => rmOccupant(r.id, id)}><X className="w-2.5 h-2.5" /></button></span>
+                            <span key={id} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-emerald-100 text-emerald-800 text-2xs rounded">{empName(id)}<button onClick={() => rmOccupant(r.id, id)}><X className="w-2.5 h-2.5" /></button></span>
                           ))}
                           {available.length > 0 && (
-                            <select value="" onChange={(e) => { addOccupant(r.id, e.target.value); e.target.value = ''; }} className="text-[11px] px-1 py-0.5 border border-stone-200 rounded bg-white text-stone-500">
+                            <select value="" onChange={(e) => { addOccupant(r.id, e.target.value); e.target.value = ''; }} className="text-2xs px-1 py-0.5 border border-stone-200 rounded bg-white text-stone-500">
                               <option value="">+ ผูกเงินเดือน</option>
                               {available.map((e) => <option key={e.id} value={e.id}>{dispName(e)}{bizName(e) ? ` · ${bizName(e)}` : ''}</option>)}
                             </select>
@@ -155,7 +155,7 @@ function RoomRentPage({ businesses, employees, activeBusinessId, ops }) {
                       <td className="px-2 py-2 text-right text-stone-600">{units}</td>
                       <td className="px-2 py-2"><input type="number" step="0.01" value={r.elecRate} onChange={(e) => setRoom(r.id, { elecRate: e.target.value })} className={cellInput} placeholder="7" /></td>
                       <td className="px-2 py-2 text-right text-stone-600">{fmtMoney(elec)}</td>
-                      <td className="px-2 py-2 text-right font-semibold text-emerald-800">{fmtMoney(total)}{occ.length > 1 ? <div className="text-[10px] font-normal text-stone-400">คนละ {fmtMoney(share)}</div> : null}</td>
+                      <td className="px-2 py-2 text-right font-semibold text-emerald-800">{fmtMoney(total)}{occ.length > 1 ? <div className="text-2xs font-normal text-stone-400">คนละ {fmtMoney(share)}</div> : null}</td>
                       <td className="px-2 py-2"><input value={r.note} onChange={(e) => setRoom(r.id, { note: e.target.value })} className="w-full px-2 py-1.5 border border-stone-200 rounded" placeholder="เช่น แจ้งหัวหน้าโซนแล้ว" /></td>
                       <td className="px-2 py-2"><button onClick={() => rmRoom(r.id)} className="p-1 hover:bg-red-50 rounded text-red-500"><Trash2 className="w-4 h-4" /></button></td>
                     </tr>

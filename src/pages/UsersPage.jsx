@@ -46,7 +46,7 @@ function UsersPage({ profiles, businesses, zones, ops, currentUserId }) {
 
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title="ผู้ใช้ระบบ" subtitle="จัดการสิทธิ์การเข้าถึง — ผู้ใช้ใหม่สมัครเองที่หน้า login แล้วเจ้าของอนุมัติที่นี่" />
+      <PageHeader title="ผู้ใช้ระบบ" hint="จัดการสิทธิ์การเข้าถึง — ผู้ใช้ใหม่สมัครเองที่หน้า login แล้วเจ้าของอนุมัติที่นี่" />
       <div className="p-4 md:p-8">
         <div className="space-y-3">
           {profiles.map((u) => {
@@ -186,7 +186,7 @@ function ProfileEditForm({ initial, businesses, zones, onSave, onCancel, isSelf 
               <button key={r.id} type="button" onClick={() => !disabled && setRole(r.id)} disabled={disabled} className={`p-3 rounded-lg border-2 text-center text-xs transition-all ${sel ? 'border-emerald-600 bg-emerald-50' : 'border-stone-200 hover:border-stone-300'} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}>
                 <Icon className={`w-5 h-5 mx-auto mb-1 ${sel ? `text-${r.color}-600` : 'text-stone-400'}`} />
                 <div className="font-medium text-stone-800">{r.label}</div>
-                <div className="text-[10px] text-stone-500 mt-0.5">{r.desc}</div>
+                <div className="text-2xs text-stone-500 mt-0.5">{r.desc}</div>
               </button>
             );
           })}
@@ -220,14 +220,14 @@ function ProfileEditForm({ initial, businesses, zones, onSave, onCancel, isSelf 
               <EyeOff className={`w-4 h-4 mt-0.5 flex-shrink-0 ${!canManagePayroll ? 'text-emerald-700' : 'text-stone-400'}`} />
               <div>
                 <div className={`text-sm font-medium ${!canManagePayroll ? 'text-emerald-900' : 'text-stone-700'}`}>ไม่เห็นเงินเดือน</div>
-                <div className="text-[11px] text-stone-500 mt-0.5">ซ่อนเมนูเงินเดือน คอมมิชชั่น เบิกเงิน และยอดเงินในงานเสริมประจำ (ค่าเริ่มต้น) — ค่าห้องพนักงานยังเห็น</div>
+                <div className="text-2xs text-stone-500 mt-0.5">ซ่อนเมนูเงินเดือน คอมมิชชั่น เบิกเงิน และยอดเงินในงานเสริมประจำ (ค่าเริ่มต้น) — ค่าห้องพนักงานยังเห็น</div>
               </div>
             </button>
             <button type="button" onClick={() => setCanManagePayroll(true)} className={`flex items-start gap-2.5 p-3 rounded-lg border-2 text-left transition-all ${canManagePayroll ? 'border-emerald-600 bg-emerald-50' : 'border-stone-200 hover:border-stone-300'}`}>
               <Wallet className={`w-4 h-4 mt-0.5 flex-shrink-0 ${canManagePayroll ? 'text-emerald-700' : 'text-stone-400'}`} />
               <div>
                 <div className={`text-sm font-medium ${canManagePayroll ? 'text-emerald-900' : 'text-stone-700'}`}>เห็น + แก้ไขเงินเดือนได้</div>
-                <div className="text-[11px] text-stone-500 mt-0.5">ทำเงินเดือน, ปรับเงินเดือน เฉพาะธุรกิจที่ดูแล</div>
+                <div className="text-2xs text-stone-500 mt-0.5">ทำเงินเดือน, ปรับเงินเดือน เฉพาะธุรกิจที่ดูแล</div>
               </div>
             </button>
           </div>
@@ -270,15 +270,15 @@ function ProfileEditForm({ initial, businesses, zones, onSave, onCancel, isSelf 
             <div className="grid grid-cols-3 gap-2">
               <button type="button" onClick={() => setViewerScope('system')} className={`p-3 rounded-lg border-2 text-center text-xs ${viewerScope === 'system' ? 'border-emerald-600 bg-emerald-50' : 'border-stone-200'}`}>
                 <div className="font-medium text-stone-800">ทั้งระบบ</div>
-                <div className="text-[10px] text-stone-500 mt-0.5">เห็นทุกธุรกิจ</div>
+                <div className="text-2xs text-stone-500 mt-0.5">เห็นทุกธุรกิจ</div>
               </button>
               <button type="button" onClick={() => setViewerScope('business')} className={`p-3 rounded-lg border-2 text-center text-xs ${viewerScope === 'business' ? 'border-emerald-600 bg-emerald-50' : 'border-stone-200'}`}>
                 <div className="font-medium text-stone-800">เฉพาะธุรกิจ</div>
-                <div className="text-[10px] text-stone-500 mt-0.5">เลือก 1+ ธุรกิจ</div>
+                <div className="text-2xs text-stone-500 mt-0.5">เลือก 1+ ธุรกิจ</div>
               </button>
               <button type="button" onClick={() => setViewerScope('zone')} className={`p-3 rounded-lg border-2 text-center text-xs ${viewerScope === 'zone' ? 'border-emerald-600 bg-emerald-50' : 'border-stone-200'}`}>
                 <div className="font-medium text-stone-800">เฉพาะโซน</div>
-                <div className="text-[10px] text-stone-500 mt-0.5">เลือก 1+ โซน</div>
+                <div className="text-2xs text-stone-500 mt-0.5">เลือก 1+ โซน</div>
               </button>
             </div>
           </FormField>

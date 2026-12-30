@@ -393,7 +393,7 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
   const yearOptions = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2];
 
   if (!activeBusinessId) return (
-    <div className="h-full overflow-auto"><PageHeader title="คอมมิชชั่น" /><div className="p-4 md:p-8"><EmptyState icon={Percent} title="เลือกธุรกิจที่ sidebar" description="คอมมิชชั่นคิดแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
+    <div className="h-full overflow-auto"><PageHeader title="คอมมิชชั่น" /><div className="p-4 md:p-8"><EmptyState icon={Percent} title="เลือกธุรกิจที่จะดูก่อน" description="คอมมิชชั่นคิดแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
   );
 
   const numCell = 'w-full px-2 py-1.5 border border-stone-300 rounded text-right focus:outline-none focus:ring-2 focus:ring-emerald-500/40';
@@ -505,7 +505,7 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
                     </div>
                     {s?.note && <p className="text-xs text-stone-600 mt-1 whitespace-pre-wrap">หมายเหตุ: {s.note}</p>}
                     {ledger && nums.length > 0 && (
-                      <p className="text-[11px] text-stone-500 mt-1">ใช้ <b>ยอดล่าสุดที่มี</b> ของแต่ละบัญชี (บิลมาไม่พร้อมกัน) — ป้ายฟ้า = ยอดมาจากเดือนอื่น{warnCount > 0 && <span className="text-rose-700 font-medium"> · ⚠ {warnCount} ตัวเลขเคยใช้คิดคอมงวดก่อนแล้ว (สีแดง) ระวังหักซ้ำ</span>}</p>
+                      <p className="text-2xs text-stone-500 mt-1">ใช้ <b>ยอดล่าสุดที่มี</b> ของแต่ละบัญชี (บิลมาไม่พร้อมกัน) — ป้ายฟ้า = ยอดมาจากเดือนอื่น{warnCount > 0 && <span className="text-rose-700 font-medium"> · ⚠ {warnCount} ตัวเลขเคยใช้คิดคอมงวดก่อนแล้ว (สีแดง) ระวังหักซ้ำ</span>}</p>
                     )}
                     {nums.length > 0 && (() => {
                       // จัดชิปเป็นกลุ่มตามหัวข้อในฟอร์ม (ค่าไฟ / ค่าน้ำ / …) — ฟอร์มที่ไม่มีกลุ่มก็เป็นแถวเดียว
@@ -532,8 +532,8 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
                             className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs border ${applied ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : usedBy ? 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-900' : n.kind === 'group' || n.kind === 'column' ? 'bg-amber-50/60 hover:bg-amber-50 border-amber-200 text-stone-800' : 'bg-stone-50 hover:bg-amber-50 border-stone-200 hover:border-amber-300 text-stone-700'}`}>
                             {usedBy && <AlertTriangle className="w-3 h-3 text-rose-600" />}
                             <span>{n.label}</span><b>{fmtMoney(n.amount)}</b>
-                            {(fromOther || n.mixed || isDraft) && <span className={`text-[10px] px-1 rounded ${isDraft ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>{n.mixed ? 'หลายเดือน' : periodLabel(n.period)}{isDraft ? ' ร่าง' : ''}</span>}
-                            {usedBy && <span className="text-[10px] px-1 rounded bg-rose-100 text-rose-800">ใช้แล้ว {usedBy.map((u) => periodLabel(u)).join(', ')}</span>}
+                            {(fromOther || n.mixed || isDraft) && <span className={`text-2xs px-1 rounded ${isDraft ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>{n.mixed ? 'หลายเดือน' : periodLabel(n.period)}{isDraft ? ' ร่าง' : ''}</span>}
+                            {usedBy && <span className="text-2xs px-1 rounded bg-rose-100 text-rose-800">ใช้แล้ว {usedBy.map((u) => periodLabel(u)).join(', ')}</span>}
                             {applied ? <Check className="w-3 h-3" /> : <ArrowRight className="w-3 h-3" />}
                           </button>
                         );
@@ -543,7 +543,7 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
                         <div className="mt-2 space-y-1.5">
                           {groupsInOrder.map((g) => (
                             <div key={g || '_'} className="flex flex-wrap items-center gap-1.5">
-                              {g && <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded w-20 shrink-0 text-center ${g === 'รวม' ? 'bg-stone-200 text-stone-800' : groupTone(g, groupsInOrder.indexOf(g)).chip}`}>{g}</span>}
+                              {g && <span className={`text-2xs font-bold px-1.5 py-0.5 rounded w-20 shrink-0 text-center ${g === 'รวม' ? 'bg-stone-200 text-stone-800' : groupTone(g, groupsInOrder.indexOf(g)).chip}`}>{g}</span>}
                               {nums.filter((n) => (n.group || '') === g).map(chip)}
                             </div>
                           ))}
@@ -556,20 +556,20 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
                       const numFields = fields.filter((x) => x.type === 'number' || x.type === 'table');
                       const used = numFields.filter((x) => usedKeys.has(x.key)).map((x) => x.label);
                       const unused = numFields.filter((x) => !usedKeys.has(x.key)).map((x) => x.label);
-                      return <p className="text-[11px] text-stone-500 mt-1">ส่วน <b>{used.join(', ')}</b> ใช้คำนวณในกล่อง "สาธารณูปโภค" ด้านบนอัตโนมัติ{unused.length > 0 && <> · ส่วน <b>{unused.join(', ')}</b> ยังไม่ได้ใช้คิดก้อนที่ 1</>}</p>;
+                      return <p className="text-2xs text-stone-500 mt-1">ส่วน <b>{used.join(', ')}</b> ใช้คำนวณในกล่อง "สาธารณูปโภค" ด้านบนอัตโนมัติ{unused.length > 0 && <> · ส่วน <b>{unused.join(', ')}</b> ยังไม่ได้ใช้คิดก้อนที่ 1</>}</p>;
                     })()}
                     {s && !inUtility && !nums.length && <p className="text-xs text-stone-400 mt-1">ไม่มีตัวเลขในข้อมูลที่ส่งมา</p>}
                     {open && s && <div className="mt-2 pt-2 border-t border-stone-100"><AnswersView fields={fields} answers={s.answers} /></div>}
                   </div>
                 );
               })}
-              <p className="text-[11px] text-stone-500">กดตัวเลข → ใส่เป็นรายการหักด้านล่าง (ชื่อเดียวกันจะทับยอดเดิม) · ตั้งค่าฟอร์ม/คนกรอกที่เมนู "แบบฟอร์มข้อมูล"</p>
+              <p className="text-2xs text-stone-500">กดตัวเลข → ใส่เป็นรายการหักด้านล่าง (ชื่อเดียวกันจะทับยอดเดิม) · ตั้งค่าฟอร์ม/คนกรอกที่เมนู "แบบฟอร์มข้อมูล"</p>
             </div>
           )}
           <div>
             <div className="flex items-center justify-between mb-1">
               <span className="text-xs font-medium text-stone-600">รายการหัก (ช้อนส้อม ฯลฯ){autoDeds.length > 0 && ' — แถวสาธารณูปโภคคำนวณให้อัตโนมัติ'}</span>
-              <span className="text-[11px] text-stone-400 mr-auto ml-2 hidden sm:inline">📌 = หักทุกเดือน (เติมยอดให้เองเดือนใหม่ แก้/ลบได้)</span>
+              <span className="text-2xs text-stone-400 mr-auto ml-2 hidden sm:inline">📌 = หักทุกเดือน (เติมยอดให้เองเดือนใหม่ แก้/ลบได้)</span>
               <button onClick={addDeduction} className="text-xs text-emerald-700 hover:underline flex items-center gap-1"><Plus className="w-3 h-3" />เพิ่มรายการหัก</button>
             </div>
             <div className="space-y-2">
@@ -578,7 +578,7 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
               )}
               {autoDeds.map((d) => (
                 <div key={d.auto} className="flex items-center gap-2" title="คำนวณจากกล่องสาธารณูปโภค — แก้ที่ปุ่ม เลือกรายการ / วิธีหัก">
-                  <span className="w-[26px] shrink-0" /><div className="flex-1 px-3 py-1.5 border border-yellow-200 bg-yellow-50 rounded-lg text-sm text-stone-700 flex items-center gap-1.5"><span className="text-[10px] px-1 rounded bg-yellow-200 text-yellow-900">อัตโนมัติ</span>{d.label}</div>
+                  <span className="w-[26px] shrink-0" /><div className="flex-1 px-3 py-1.5 border border-yellow-200 bg-yellow-50 rounded-lg text-sm text-stone-700 flex items-center gap-1.5"><span className="text-2xs px-1 rounded bg-yellow-200 text-yellow-900">อัตโนมัติ</span>{d.label}</div>
                   <div className={`w-32 px-3 py-1.5 border border-yellow-200 bg-yellow-50 rounded-lg text-sm text-right tabular-nums ${d.amount < 0 ? 'text-emerald-700' : 'text-stone-800'}`}>{fmtMoney(d.amount)}</div>
                   <span className="w-7" />
                 </div>
@@ -615,7 +615,7 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
                   {pool2Row?.results?.source === 'excel' ? 'ยอดจาก Excel (นำเข้า)' : <>บันทึกที่หน้าคอมก้อนที่ 2 เมื่อ {fmt(pool2Row?.updatedAt)}</>} — ลงช่อง <b className="text-sky-800">คอม 2</b> ให้อัตโนมัติ
                   {mine.length > 0 ? <> {mine.length} คน รวม <b className="text-sky-800">{fmtMoney(mine.reduce((t, x) => t + x.p.amount, 0))} ฿</b></> : ' (ไม่มีคนที่ธุรกิจหลักคือธุรกิจนี้)'}
                 </p>
-                {elsewhere.length > 0 && <p className="text-[11px] text-stone-500">{elsewhere.map((x) => `${dispName(x.e)} → หน้า ${x.p.biz}`).join(' · ')} (คอมก้อนที่ 2 ไปขึ้นที่ธุรกิจหลัก ไม่นับซ้ำที่นี่)</p>}
+                {elsewhere.length > 0 && <p className="text-2xs text-stone-500">{elsewhere.map((x) => `${dispName(x.e)} → หน้า ${x.p.biz}`).join(' · ')} (คอมก้อนที่ 2 ไปขึ้นที่ธุรกิจหลัก ไม่นับซ้ำที่นี่)</p>}
                 {savedAt && mine.some((x) => Math.abs((saved2[x.e.id] || 0) - x.p.amount) >= 0.005) && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0" />ยอดก้อนที่ 2 เปลี่ยนหลังบันทึกคอมงวดนี้ — กด "บันทึกคอม" อีกครั้ง ยอดในเงินเดือนจะได้ตรง</p>}
                 {p2Stale.length > 0 && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0" />ข้อมูลก้อนที่ 2 เปลี่ยนหลังบันทึก — เปิดหน้าคอมก้อนที่ 2 แล้วกดบันทึกใหม่ก่อน ยอดที่นี่จะได้ตรง</p>}
               </>
@@ -672,8 +672,8 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
                             <span className="text-xs text-stone-400">({g.rows.length})</span>
                             {dc.forfeited > 0 && (
                               dc.recipients > 0
-                                ? <span className="text-[11px] text-amber-700">หายจากคนหยุด {fmtMoney(dc.forfeited)} → แบ่ง {dc.recipients} คน คนละ {fmtMoney(dc.share)}</span>
-                                : <span className="text-[11px] text-red-600 flex items-center gap-1"><AlertCircle className="w-3 h-3" />หายจากคนหยุด {fmtMoney(dc.forfeited)} — ไม่มีคนในแผนกรับ (คงไว้กับบริษัท)</span>
+                                ? <span className="text-2xs text-amber-700">หายจากคนหยุด {fmtMoney(dc.forfeited)} → แบ่ง {dc.recipients} คน คนละ {fmtMoney(dc.share)}</span>
+                                : <span className="text-2xs text-red-600 flex items-center gap-1"><AlertCircle className="w-3 h-3" />หายจากคนหยุด {fmtMoney(dc.forfeited)} — ไม่มีคนในแผนกรับ (คงไว้กับบริษัท)</span>
                             )}
                           </div>
                         </td>
@@ -694,7 +694,7 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
                               {p2
                                 ? (p2.here
                                   ? <div className={`text-right px-2 py-1.5 rounded bg-sky-100/70 tabular-nums ${p2.amount < 0 ? 'text-red-600' : 'text-sky-900'}`} title="จากหน้าคอมก้อนที่ 2 (แก้ที่นั่น)">{fmtMoney(p2.amount)}</div>
-                                  : <div className="text-right px-2 py-1.5 text-[11px] text-stone-400" title={`คอมก้อนที่ 2 ของคนนี้ไปขึ้นหน้าคอมของ ${p2.biz}`}>อยู่หน้า {p2.biz}</div>)
+                                  : <div className="text-right px-2 py-1.5 text-2xs text-stone-400" title={`คอมก้อนที่ 2 ของคนนี้ไปขึ้นหน้าคอมของ ${p2.biz}`}>อยู่หน้า {p2.biz}</div>)
                                 : <input type="number" step="0.01" value={entries[e.id]?.amount2 ?? ''} onChange={(ev) => setEntry(e.id, { amount2: ev.target.value })} className={`${numCell} text-sky-800`} placeholder="0" />}
                             </td>
                             <td className="py-1.5 px-2 text-right text-stone-700">{r.total ? fmtMoney(r.total) : <span className="text-stone-300">—</span>}</td>
@@ -703,12 +703,12 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
                                 ? <div className={`text-right px-2 py-1.5 rounded bg-stone-100 ${pe.excess > 0 ? 'text-red-600 font-medium' : 'text-stone-400'}`} title="จากหน้าเงินเดือน (แก้ที่นั่น)">{pe.excess || 0}</div>
                                 : <input type="number" min="0" step="0.5" value={entries[e.id]?.excessDays ?? ''} onChange={(ev) => setEntry(e.id, { excessDays: ev.target.value })} className={`${numCell} ${Number(entries[e.id]?.excessDays) > 0 ? 'text-red-600' : ''}`} placeholder="0" />}
                             </td>
-                            <td className="py-1.5 px-2 bg-amber-50/30 text-right text-stone-700">{r.forfeited > 0 ? <span className="text-red-600">{fmtMoney(r.prorated)} <span className="text-[10px]">(−{fmtMoney(r.forfeited)})</span></span> : (r.total ? fmtMoney(r.prorated) : <span className="text-stone-300">—</span>)}</td>
+                            <td className="py-1.5 px-2 bg-amber-50/30 text-right text-stone-700">{r.forfeited > 0 ? <span className="text-red-600">{fmtMoney(r.prorated)} <span className="text-2xs">(−{fmtMoney(r.forfeited)})</span></span> : (r.total ? fmtMoney(r.prorated) : <span className="text-stone-300">—</span>)}</td>
                             <td className="py-1.5 px-2 bg-amber-50/30 text-right">{r.share > 0 ? <span className="text-emerald-700">+{fmtMoney(r.share)}</span> : <span className="text-stone-300">—</span>}</td>
                             <td className="py-1.5 px-2 text-right font-semibold text-stone-900">
                               {r.final ? fmtMoney(r.final) : <span className="text-stone-300">—</span>}
                               {pe && Math.abs((pe.commission || 0) - (r.final || 0)) >= 0.005 && (
-                                <div className="text-[10px] font-normal text-amber-700 whitespace-nowrap" title={`ช่องคอมในเงินเดือนตอนนี้ ${fmtMoney(pe.commission)} — กด "บันทึกคอม" เพื่ออัปเดต`}>เงินเดือน {fmtMoney(pe.commission)}{pe.status === 'finalized' ? ' (ปิดงวด)' : ''}</div>
+                                <div className="text-2xs font-normal text-amber-700 whitespace-nowrap" title={`ช่องคอมในเงินเดือนตอนนี้ ${fmtMoney(pe.commission)} — กด "บันทึกคอม" เพื่ออัปเดต`}>เงินเดือน {fmtMoney(pe.commission)}{pe.status === 'finalized' ? ' (ปิดงวด)' : ''}</div>
                               )}
                             </td>
                           </tr>
