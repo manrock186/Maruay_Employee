@@ -57,7 +57,7 @@ function AuditLogPage({ businesses, ops }) {
 
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title="ประวัติการแก้ไข" subtitle="บันทึกว่าใครเพิ่ม/แก้ไข/ลบข้อมูลอะไร เมื่อไหร่ (เฉพาะเจ้าของเห็น)">
+      <PageHeader title="ประวัติการแก้ไข" hint="บันทึกว่าใครเพิ่ม/แก้ไข/ลบข้อมูลอะไร เมื่อไหร่ (เฉพาะเจ้าของเห็น)">
         <button onClick={load} className="flex items-center gap-2 px-3 py-2 border border-stone-300 rounded-lg text-sm text-stone-700 hover:bg-stone-50"><Clock className="w-4 h-4" />รีเฟรช</button>
       </PageHeader>
       <div className="p-4 md:p-6 space-y-4">

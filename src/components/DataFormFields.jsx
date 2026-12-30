@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Droplets, Phone, Plus, Tag, Trash2, Wifi, Zap } from 'lucide-react';
 import { fmtMoney } from '../lib/payroll.js';
 import { useIsMobile } from '../lib/hooks.js';
+import { StackCard, StatusChip } from '../ui/index.jsx';
 import { isDynamicTable, isLedgerTable, rowGroups, resolvePlaceholder, MONTH_TH, tableShapeMismatch, tableRows, tableColumnTotals, isBlank, changeVsPrev, CHANGE_WARN_PCT } from '../lib/dataForms.js';
 
 // ============ ช่องกรอกของแบบฟอร์มข้อมูล (ใช้ร่วมกันหน้า "ส่งข้อมูล" และหน้าคอม) ============
@@ -15,8 +16,8 @@ const warnCls = '!border-orange-500 !bg-orange-50 ring-1 ring-orange-400';
 function ChangeWarn({ w, compact }) {
   if (!w) return null;
   return (
-    <p className={`text-orange-700 ${compact ? 'text-2xs mt-0.5 text-right leading-tight' : 'text-xs mt-1'}`}>
-      ⚠ {w.pct > 0 ? 'มากกว่า' : 'น้อยกว่า'}เดือนก่อน {Math.abs(w.pct)}%{compact ? '' : ` (เดือนก่อน ${fmtMoney(w.prev)})`} — ตรวจจำนวนศูนย์อีกครั้ง
+    <p className={`flex items-center gap-1 text-orange-800 ${compact ? 'text-2xs mt-0.5 justify-end leading-tight' : 'text-xs mt-1'}`}>
+      <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />{w.pct > 0 ? 'มากกว่า' : 'น้อยกว่า'}เดือนก่อน {Math.abs(w.pct)}%{compact ? '' : ` (${fmtMoney(w.prev)})`}
     </p>
   );
 }
@@ -43,6 +44,13 @@ function groupTone(name, index = 0) {
   if (/เน็ต|เน็ท|internet|wifi/i.test(n)) return TONES.violet;
   if (/โทร|phone/i.test(n)) return TONES.rose;
   return TONES[TONE_ORDER[(index + 4) % TONE_ORDER.length]];
+}
+
+// ไอคอนและสีของการ์ดกลุ่ม (ไฟ = เหลือง น้ำ = ฟ้า เหมือนหน้าบิล)
+function GroupIcon({ name }) {
+  const n = String(name || '');
+  const [Icon, cls] = /ไฟ|elec/i.test(n) ? [Zap, 'bg-yellow-100 text-yellow-700'] : /น้ำ|water/i.test(n) ? [Droplets, 'bg-sky-100 text-sky-700'] : /เน็ต|เน็ท|internet|wifi/i.test(n) ? [Wifi, 'bg-stone-100 text-stone-700'] : /โทร|phone/i.test(n) ? [Phone, 'bg-stone-100 text-stone-700'] : [Tag, 'bg-stone-100 text-stone-700'];
+  return <span aria-hidden="true" className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${cls}`}><Icon className="w-6 h-6" /></span>;
 }
 
 // period = { year, month } ของงวดที่กำลังกรอก · ledgerView: 'year' (ตารางทั้งปีแบบ Excel) | 'month' (รายการเป็นแถว)
@@ -117,7 +125,7 @@ function CellInput({ col, label, value, onChange, placeholder, title, disabled, 
 
 // ตาราง "รายการเป็นแถว": แถวคงที่ (field.rows — มีหัวกลุ่มถ้าตั้ง group) หรือเพิ่มแถวเอง (rows ว่าง → value เป็น array)
 function TableInput({ field, value, onChange, prevValue, disabled, period, cellExtra }) {
-  const isMobile = useIsMobile();
+  const isMobile = useIsMobile(1023);
   const dynamic = isDynamicTable(field);
   const cols = field.columns || [];
   const rows = tableRows(field, value);
@@ -126,6 +134,16 @@ function TableInput({ field, value, onChange, prevValue, disabled, period, cellE
   const totals = tableColumnTotals(field, value);
   const hasNumber = cols.some((c) => c.type === 'number');
   const grouped = !dynamic && rowGroups(field).some(Boolean);
+  const numCols = cols.filter((c) => c.type === 'number');
+  const textCols = cols.filter((c) => c.type !== 'number');
+  // แถวนี้กรอกแล้วหรือยัง (มีช่องตัวเลข = ดูที่ตัวเลข)
+  const rowFilled = (r) => (numCols.length ? numCols : cols).every((c) => !isBlank(r.cells[c.key]));
+  // มือถือ: กลุ่มละการ์ด กางกลุ่มแรกที่ยังกรอกไม่ครบไว้ให้ (คิดครั้งเดียวตอนเปิด ไม่ให้หุบเองตอนกำลังพิมพ์)
+  const [openGroups, setOpenGroups] = useState(() => {
+    const first = grouped ? rowGroups(field).find((g) => rows.some((r) => (r.group || '') === (g || '') && !rowFilled(r))) : undefined;
+    return first === undefined ? {} : { [first || '']: true };
+  });
+  const [openText, setOpenText] = useState({}); // แถวไหนกางช่องข้อความ (เช่น รอบบิล) อยู่
 
   const setCell = (rowKey, colKey, v) => {
     if (dynamic) {
@@ -153,48 +171,72 @@ function TableInput({ field, value, onChange, prevValue, disabled, period, cellE
     return { ph, w, title };
   };
 
-  // มือถือ: รายการละบล็อก ช่องกรอกวางเต็มความกว้าง — ไม่ต้องเลื่อนตารางไปทางขวา
-  if (isMobile) return (
-    <div className="rounded-xl border border-stone-200 bg-white overflow-hidden">
-      {tableShapeMismatch(field, value) && <p className="text-xs text-amber-700 bg-amber-50 px-3 py-1.5 border-b border-amber-100">รูปแบบตารางถูกเปลี่ยนหลังจากกรอกไว้ — ข้อมูลเดิมของช่องนี้แสดงไม่ได้ กรอกใหม่ตามตารางปัจจุบัน</p>}
-      {rows.length === 0 && dynamic && <p className="px-3 py-4 text-sm text-stone-500 text-center">ยังไม่มีแถว — กด "เพิ่มแถว"</p>}
-      {rows.map((r, i) => {
-        const groupHead = grouped && r.group !== lastGroup ? (lastGroup = r.group) : null;
-        return (
-          <React.Fragment key={r.key}>
-            {groupHead != null && <div className={`px-3 py-1.5 text-sm font-bold ${groupTone(groupHead, rowGroups(field).indexOf(groupHead)).head}`}>{groupHead || 'อื่นๆ'}</div>}
-            <div className="px-3 py-3 border-t border-stone-200 first:border-t-0">
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <div className="min-w-0 font-medium text-stone-800">{dynamic ? `แถวที่ ${i + 1}` : r.label}{r.sub && <span className="block text-xs text-stone-500 font-normal">{r.sub}</span>}</div>
-                {dynamic && !disabled && <button type="button" onClick={() => rmRow(i)} aria-label={`ลบแถวที่ ${i + 1}`} className="w-11 h-11 -my-2 -mr-2 shrink-0 flex items-center justify-center text-red-700 rounded-lg"><Trash2 className="w-5 h-5" /></button>}
-              </div>
-              <div className={`grid gap-2 ${cols.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                {cols.map((c, ci) => {
-                  const { ph, w, title } = cellInfo(r, c);
-                  return (
-                    <div key={c.key} className={`min-w-0 ${cols.length % 2 && ci === cols.length - 1 && cols.length > 1 ? 'col-span-2' : ''}`}>
-                      <div className="text-xs text-stone-600 mb-0.5">{c.label || c.key}</div>
-                      <CellInput col={c} label={`${dynamic ? `แถวที่ ${i + 1}` : r.label} ${c.label || ''}`} value={r.cells[c.key]} onChange={(v) => setCell(r.key, c.key, v)} disabled={disabled} placeholder={ph} warn={!!w} title={title} />
-                      <ChangeWarn w={w} compact />
-                      {cellExtra && period && c.type === 'number' && !dynamic && <div className="mt-1 text-right">{cellExtra(r.key, period.month, r.cells[c.key])}</div>}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </React.Fragment>
-        );
-      })}
-      {dynamic && !disabled && <button type="button" onClick={addRow} className="w-full min-h-[48px] flex items-center justify-center gap-1.5 border-t border-stone-200 text-sm font-medium text-emerald-800"><Plus className="w-5 h-5" />เพิ่มแถว</button>}
-      {hasNumber && (
-        <div className="bg-stone-50 border-t border-stone-200 px-3 py-2.5 space-y-1">
-          {cols.filter((c) => c.type === 'number').map((c) => (
-            <div key={c.key} className="flex items-baseline justify-between gap-3 text-sm"><span className="text-stone-600">รวม {c.label}</span><b className="tabular-nums text-emerald-800">{fmtMoney(totals[c.key] || 0)}</b></div>
-          ))}
+  // มือถือ: ชื่อรายการ + ช่องตัวเลขอยู่บรรทัดเดียวกัน · ช่องข้อความพับไว้ (มีค่าแล้ว = กางให้) · ไม่ต้องเลื่อนตารางไปทางขวา
+  if (isMobile) {
+    const input = (r, i, c, showLabel) => {
+      const { ph, w, title } = cellInfo(r, c);
+      return (
+        <div key={c.key} className="min-w-0">
+          {showLabel && <div className="text-xs text-stone-600 mb-0.5">{c.label || c.key}</div>}
+          <CellInput col={c} label={`${dynamic ? `แถวที่ ${i + 1}` : r.label} ${c.label || ''}`} value={r.cells[c.key]} onChange={(v) => setCell(r.key, c.key, v)} disabled={disabled} placeholder={ph} warn={!!w} title={title} />
+          <ChangeWarn w={w} compact />
+          {cellExtra && period && c.type === 'number' && !dynamic && <div className="mt-1 flex justify-end">{cellExtra(r.key, period.month, r.cells[c.key])}</div>}
         </div>
-      )}
-    </div>
-  );
+      );
+    };
+    const row = (r, i) => {
+      const oneLine = !dynamic && numCols.length === 1;
+      const textOpen = openText[r.key] ?? textCols.some((c) => !isBlank(r.cells[c.key]));
+      return (
+        <div key={r.key} className="px-4 py-3 border-t border-stone-200 first:border-t-0">
+          <div className={oneLine ? 'grid grid-cols-[1fr_9.5rem] items-start gap-3' : 'flex items-center justify-between gap-2 mb-1.5'}>
+            <div className={`min-w-0 ${oneLine ? 'pt-1.5' : ''}`}>
+              <div className="font-medium leading-snug text-stone-800">{dynamic ? i + 1 : r.label}</div>
+              {r.sub && <div className="text-xs text-stone-500">{r.sub}</div>}
+              {oneLine && textCols.length > 0 && !textOpen && <button type="button" onClick={() => setOpenText((o) => ({ ...o, [r.key]: true }))} className="min-h-[36px] pr-3 inline-flex items-center gap-1 text-xs font-medium text-emerald-800"><Plus className="w-4 h-4" aria-hidden="true" />{textCols.map((c) => c.label || c.key).join(' ')}</button>}
+            </div>
+            {oneLine && input(r, i, numCols[0], false)}
+            {dynamic && !disabled && <button type="button" onClick={() => rmRow(i)} aria-label={`ลบแถวที่ ${i + 1}`} className="w-11 h-11 -my-2 -mr-2 shrink-0 flex items-center justify-center text-red-700 rounded-lg"><Trash2 className="w-5 h-5" /></button>}
+          </div>
+          {oneLine ? textOpen && textCols.length > 0 && <div className={`mt-2 grid gap-2 ${textCols.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>{textCols.map((c) => input(r, i, c, true))}</div>
+            : <div className={`grid gap-2 ${cols.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>{cols.map((c) => input(r, i, c, true))}</div>}
+        </div>
+      );
+    };
+    const sum = hasNumber && (
+      <div className="px-4 py-3 border-t border-stone-300 bg-stone-50 space-y-1">
+        {numCols.map((c) => <div key={c.key} className="flex items-baseline justify-between gap-3"><span className="text-sm text-stone-600">รวม{numCols.length > 1 ? ` ${c.label}` : ''}</span><b className="text-lg tabular-nums text-stone-900">{fmtMoney(totals[c.key] || 0)}</b></div>)}
+      </div>
+    );
+    const mismatch = tableShapeMismatch(field, value) && <p className="px-4 py-2 text-sm text-yellow-950 bg-yellow-100">ตารางถูกเปลี่ยนหลังกรอก ข้อมูลเดิมแสดงไม่ได้ กรอกใหม่</p>;
+    if (grouped) return (
+      <div className="space-y-3">
+        {mismatch}
+        {rowGroups(field).map((g) => {
+          const key = g || '';
+          const list = rows.filter((r) => (r.group || '') === key);
+          const done = list.filter(rowFilled).length;
+          const warns = list.reduce((n, r) => n + numCols.filter((c) => cellInfo(r, c).w).length, 0);
+          return (
+            <StackCard key={key || '_'} lead={<GroupIcon name={g} />} title={g || 'อื่น ๆ'} open={!!openGroups[key]} onToggle={() => setOpenGroups((o) => ({ ...o, [key]: !o[key] }))}
+              chips={<><StatusChip tone={done === list.length ? 'done' : 'wait'}>{done}/{list.length}</StatusChip>{warns > 0 && <StatusChip tone="soon" icon={AlertTriangle} label="ช่อง ต่างจากเดือนก่อนมาก">{warns}</StatusChip>}</>}>
+              {list.map((r) => row(r, rows.indexOf(r)))}
+            </StackCard>
+          );
+        })}
+        {sum && <div className="rounded-2xl border border-stone-300 bg-white overflow-hidden">{sum}</div>}
+      </div>
+    );
+    return (
+      <div className="rounded-2xl border border-stone-300 bg-white overflow-hidden">
+        {mismatch}
+        {rows.length === 0 && dynamic && <p className="px-4 py-4 text-sm text-stone-600 text-center">ยังไม่มีแถว</p>}
+        {rows.map(row)}
+        {dynamic && !disabled && <button type="button" onClick={addRow} className="w-full min-h-[48px] flex items-center justify-center gap-1.5 border-t border-stone-200 text-sm font-medium text-emerald-800"><Plus className="w-5 h-5" />เพิ่มแถว</button>}
+        {sum}
+      </div>
+    );
+  }
 
   return (
     <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">

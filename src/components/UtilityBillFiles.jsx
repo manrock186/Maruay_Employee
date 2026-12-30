@@ -23,7 +23,7 @@ function BillFiles({ meter, files, paid = false }) {
   const list = [['โหลดบิล', files.bill], ['โหลดใบเสร็จ', files.receipt]];
   const none = [!files.bill.length && 'บิล', paid && !files.receipt.length && 'ใบเสร็จ'].filter(Boolean);
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {list.flatMap(([label, fs]) => fs.map((f, i) => <FileButton key={f.id} meter={meter} file={f} label={i ? `${label} ${i + 1}` : label} />))}
       {none.length > 0 && <span className="text-xs text-stone-500">ไม่มีไฟล์{none.join('และ')}</span>}
     </div>

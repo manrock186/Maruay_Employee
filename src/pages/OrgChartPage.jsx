@@ -34,7 +34,7 @@ function OrgChartPage({ businesses, zones, positions, employees, profile, active
 
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title="แผนผังองค์กร" subtitle="สายบังคับบัญชาตามที่กำหนด" />
+      <PageHeader title="แผนผังองค์กร" hint="สายบังคับบัญชาตามที่กำหนด" />
       <div className="p-4 md:p-8">
         {visible.length === 0 ? <EmptyState icon={Network} title="ยังไม่มีพนักงาน" /> : (
           <div className="bg-white rounded-xl border border-stone-200 p-6 overflow-auto">

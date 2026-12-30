@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ShieldCheck, ChevronRight, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import { ShieldCheck, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { MONTH_NAMES, fmtMoney } from '../lib/payroll.js';
 import { dispName } from '../lib/format.js';
 import { ssoTodos, remitDeadline, registrationFor } from '../lib/socialSecurity.js';
-import { FoldCard } from '../ui/index.jsx';
+import { StackCard, StackLink, StackRow, StatusChip } from '../ui/index.jsx';
 import { sso, useSso, todayBkk } from '../lib/sso.js';
 
 // ============ กล่อง "ประกันสังคม" ในหน้าภาพรวม (เจ้าของเท่านั้น — render เฉพาะ owner ให้ hook ไม่โหลดให้คนอื่น) ============
@@ -18,9 +18,10 @@ const remitPeriod = (today) => {
   return { year: y, month: m };
 };
 
-function SsoDashboardCard({ businesses, employees, setView }) {
+// onTone → บอกหน้าภาพรวมว่าด่วนแค่ไหน เอาไปเรียงการ์ด
+function SsoDashboardCard({ businesses, employees, setView, onTone }) {
   const data = useSso();
-  const [open, setOpen] = useState(false); // มือถือ: กาง/พับ
+  const [open, setOpen] = useState(false); // กาง/พับ
   const today = todayBkk();
   const period = remitPeriod(today);
   const dl = remitDeadline(period.year, period.month);
@@ -76,61 +77,40 @@ function SsoDashboardCard({ businesses, employees, setView }) {
   }, [data.loading, data.regs, employees, docs, today, businesses, empBy]);
 
   const enrolled = data.regs.filter((r) => r.status !== 'ended').length;
-  const urgent = daysLeft <= 3;
+  const ready = !data.loading && !!rows;
+  const dueTone = !ready || !total ? 'wait' : daysLeft <= 3 ? 'now' : daysLeft <= 7 ? 'soon' : 'wait';
+  const tone = !ready ? 'wait' : dueTone === 'now' ? 'now' : todos.length || dueTone === 'soon' ? 'soon' : 'wait';
+  useEffect(() => { onTone?.(tone); }, [tone]);
+  const dueText = daysLeft > 0 ? `อีก ${daysLeft} วัน` : daysLeft === 0 ? 'วันนี้' : `เลย ${-daysLeft} วัน`;
 
   return (
-    <FoldCard open={open} onToggle={() => setOpen((v) => !v)} title="ประกันสังคม" icon={ShieldCheck}
-      summary={data.loading || !rows ? 'กำลังโหลด…' : `ต้องส่ง ${fmtMoney(total)} บาท ภายใน ${dl.day} ${MONTH_NAMES[dl.month - 1]}${todos.length ? ` · ต้องทำ ${todos.length} เรื่อง` : ''}`}
-      right={<button onClick={() => setView('sso')} className="text-sm font-medium text-emerald-700 hover:text-emerald-900 flex items-center gap-0.5 whitespace-nowrap">เปิดหน้าประกันสังคม <ChevronRight className="w-4 h-4" /></button>}>
-      {data.loading || !rows ? <div className="px-5 py-6 text-sm text-stone-400">กำลังโหลด…</div> : !data.ok ? <div className="px-5 py-6 text-sm text-rose-700">โหลดข้อมูลประกันสังคมไม่สำเร็จ</div> : (
-        <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-stone-100">
-          {/* ยอดนำส่ง */}
-          <div className="p-5">
-            <div className="text-sm text-stone-500">ยอดนำส่ง สปส. งวด {MONTH_NAMES[period.month - 1]} {period.year + 543}</div>
-            <div className="text-3xl font-bold text-stone-800 mt-1">{fmtMoney(total)} <span className="text-base font-normal text-stone-500">บาท</span></div>
-            <div className={`mt-1 text-sm font-medium flex items-center gap-1 ${urgent ? 'text-rose-700' : 'text-stone-600'}`}>
-              <Clock className="w-4 h-4" />ส่งภายใน {dl.day} {MONTH_NAMES[dl.month - 1]}{daysLeft > 0 ? ` · อีก ${daysLeft} วัน` : daysLeft === 0 ? ' · วันนี้' : ` · เลยมา ${-daysLeft} วัน`}
-            </div>
-            {perBiz.length > 0 ? (
-              <div className="mt-3 space-y-1.5">
-                {perBiz.map((x) => (
-                  <div key={x.bizId} className="text-sm flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-stone-700 truncate">{bizName(x.bizId)}</div>
-                      <div className="text-xs text-stone-400">{x.people} คน · ลูกจ้าง {fmtMoney(x.emp)} + บริษัท {fmtMoney(x.er)}
-                        {x.draft > 0 && <span className="text-amber-700"> · ร่าง {x.draft}</span>}
-                        {x.noPayroll > 0 && <span className="text-rose-700"> · ยังไม่ทำเงินเดือน {x.noPayroll} คน</span>}
-                      </div>
-                    </div>
-                    <div className="font-semibold text-stone-800 whitespace-nowrap">{fmtMoney(x.emp + x.er)}</div>
-                  </div>
-                ))}
-              </div>
-            ) : <div className="mt-3 text-sm text-stone-400">ยังไม่มียอดประกันสังคมในงวดนี้</div>}
-            <div className="mt-3 text-xs text-stone-400">มีประกันสังคมอยู่ {enrolled} คน</div>
+    <StackCard icon={ShieldCheck} tone={tone} title="ประกันสังคม" open={open} onToggle={() => setOpen((v) => !v)}
+      chips={ready && data.ok ? <>
+        {todos.length > 0 && <StatusChip tone="soon" icon={AlertTriangle} label="เรื่องที่ต้องทำ">{todos.length}</StatusChip>}
+        <StatusChip tone={dueTone} label="ถึงวันนำส่ง">{dueText}</StatusChip>
+      </> : null}>
+      {!ready ? <div className="px-5 py-6 text-sm text-stone-500">กำลังโหลด…</div> : !data.ok ? <div className="px-5 py-6 text-sm text-rose-700">โหลดไม่สำเร็จ</div> : (
+        <>
+          <div className="px-4 py-3.5">
+            <div className="text-sm text-stone-600">นำส่งภายใน {dl.day} {MONTH_NAMES[dl.month - 1]}</div>
+            <div className="text-3xl font-bold tabular-nums text-stone-800">{fmtMoney(total)} <span className="text-base font-normal text-stone-600">บาท</span></div>
+            <div className="text-xs text-stone-500">งวด {MONTH_NAMES[period.month - 1]} · {enrolled} คน</div>
           </div>
-          {/* ต้องทำ */}
-          <div className="p-5">
-            <div className="text-sm text-stone-500 mb-2">เรื่องที่ต้องทำ</div>
-            {todos.length === 0 ? (
-              <div className="flex items-center gap-2 text-emerald-700 text-sm"><CheckCircle2 className="w-5 h-5" />ไม่มีเรื่องค้าง</div>
-            ) : (
-              <div className="space-y-1.5">
-                {todos.map((t, i) => (
-                  <button key={`${t.kind}-${t.regId || t.businessId}-${i}`} onClick={() => setView('sso')} className="w-full flex items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-stone-50">
-                    <AlertTriangle className={`w-4 h-4 mt-0.5 shrink-0 ${t.kind === 'incomplete' ? 'text-amber-500' : 'text-rose-600'}`} />
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-stone-800">{t.who}{t.businessId && t.kind !== 'no_employer_no' ? <span className="font-normal text-stone-400"> · {bizName(t.businessId)}</span> : ''}</div>
-                      <div className="text-xs text-stone-500">{t.text}</div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
+          <div className="divide-y divide-stone-200 border-t border-stone-200">
+            {perBiz.map((x) => (
+              <StackRow key={x.bizId} title={bizName(x.bizId)} value={fmtMoney(x.emp + x.er)}
+                sub={<>{x.people} คน · ลูกจ้าง {fmtMoney(x.emp)} · บริษัท {fmtMoney(x.er)}{x.draft > 0 && <span className="text-amber-800"> · ร่าง {x.draft}</span>}{x.noPayroll > 0 && <span className="text-rose-700"> · ยังไม่ทำเงินเดือน {x.noPayroll}</span>}</>} />
+            ))}
+            {todos.map((t, i) => (
+              <StackRow key={`${t.kind}-${t.regId || t.businessId}-${i}`} icon={AlertTriangle} iconClass={t.kind === 'incomplete' ? 'text-yellow-700' : 'text-rose-700'} onClick={() => setView('sso')}
+                title={<>{t.who}{t.businessId && t.kind !== 'no_employer_no' && <span className="font-normal text-stone-500"> · {bizName(t.businessId)}</span>}</>} sub={t.text} />
+            ))}
+            {!todos.length && <StackRow icon={CheckCircle2} iconClass="text-green-700" title="ไม่มีเรื่องค้าง" />}
           </div>
-        </div>
+          <StackLink onClick={() => setView('sso')}>เปิดหน้าประกันสังคม</StackLink>
+        </>
       )}
-    </FoldCard>
+    </StackCard>
   );
 }
 

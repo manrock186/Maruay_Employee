@@ -46,7 +46,7 @@ function UsersPage({ profiles, businesses, zones, ops, currentUserId }) {
 
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title="ผู้ใช้ระบบ" subtitle="จัดการสิทธิ์การเข้าถึง — ผู้ใช้ใหม่สมัครเองที่หน้า login แล้วเจ้าของอนุมัติที่นี่" />
+      <PageHeader title="ผู้ใช้ระบบ" hint="จัดการสิทธิ์การเข้าถึง — ผู้ใช้ใหม่สมัครเองที่หน้า login แล้วเจ้าของอนุมัติที่นี่" />
       <div className="p-4 md:p-8">
         <div className="space-y-3">
           {profiles.map((u) => {

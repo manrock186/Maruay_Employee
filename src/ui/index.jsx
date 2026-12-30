@@ -1,6 +1,5 @@
 import React from 'react';
-import { X, Save, ChevronDown } from 'lucide-react';
-import { useIsMobile } from '../lib/hooks.js';
+import { X, Save } from 'lucide-react';
 
 // ============ LOADING ============
 function LoadingScreen({ msg = 'กำลังโหลด...' }) {
@@ -12,12 +11,14 @@ function LoadingScreen({ msg = 'กำลังโหลด...' }) {
 }
 
 // ============ PAGE HEADER ============
-function PageHeader({ title, subtitle, children }) {
+// subtitle = ข้อมูล (งวด/ธุรกิจ) โชว์เสมอ · hint = คำอธิบายหน้า โชว์เฉพาะจอคอม (มือถือให้ตัวหนังสือน้อย)
+function PageHeader({ title, subtitle, hint, children }) {
   return (
     <div className="bg-white border-b border-stone-200 px-4 sm:px-8 py-3 sm:py-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <div className="min-w-0 flex-1 basis-[55%] sm:basis-auto">
         <h1 className="text-2xl sm:text-3xl font-bold text-stone-800 leading-snug">{title}</h1>
         {subtitle && <p className="text-sm text-stone-500 mt-0.5">{subtitle}</p>}
+        {hint && <p className="hidden lg:block text-sm text-stone-500 mt-0.5">{hint}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2 page-actions">{children}</div>}
     </div>
@@ -34,39 +35,6 @@ function PageToolbar({ children, actions, max = 'max-w-6xl' }) {
         {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
       </div>
     </div>
-  );
-}
-
-// ============ FOLD CARD ============
-// การ์ดในหน้าภาพรวม: จอคอมกางเสมอ · มือถือย่อเหลือหัวข้อ + บรรทัดสรุป กดแล้วกางดูรายละเอียด (หน้าแรกจึงไม่ยาวหลายจอ)
-function FoldCard({ title, icon: Icon, right, summary, open, onToggle, children }) {
-  const isMobile = useIsMobile();
-  const head = <>{Icon && <Icon className="w-5 h-5 shrink-0" />}<span>{title}</span></>;
-  return (
-    <section className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
-      {isMobile ? (
-        <h2>
-          <button type="button" onClick={onToggle} aria-expanded={!!open} className="w-full min-h-[64px] px-4 py-2.5 flex items-center gap-3 text-left">
-            <span className="flex-1 min-w-0">
-              <span className="flex items-center gap-2 text-base font-semibold text-stone-800">{head}</span>
-              {summary && <span className="block text-sm font-normal text-stone-600 mt-0.5">{summary}</span>}
-            </span>
-            <ChevronDown className={`w-5 h-5 shrink-0 text-stone-600 transition-transform ${open ? 'rotate-180' : ''}`} />
-          </button>
-        </h2>
-      ) : (
-        <div className="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between gap-2">
-          <h2 className="font-semibold flex items-center gap-2 text-stone-800">{head}</h2>
-          {right}
-        </div>
-      )}
-      {(!isMobile || open) && (
-        <div className={isMobile ? 'border-t border-stone-100' : ''}>
-          {children}
-          {isMobile && right && <div className="px-4 py-2 border-t border-stone-100 flex justify-end min-h-[52px] items-center">{right}</div>}
-        </div>
-      )}
-    </section>
   );
 }
 
@@ -164,6 +132,7 @@ function PageLoading({ msg = 'กำลังโหลด...' }) {
   );
 }
 
+export * from './stack.jsx';
 export {
   Modal,
   FormField,
@@ -171,7 +140,6 @@ export {
   EmptyState,
   PageHeader,
   PageToolbar,
-  FoldCard,
   LoadingScreen,
   PageLoading,
   Avatar,

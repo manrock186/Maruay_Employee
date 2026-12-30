@@ -40,7 +40,7 @@ function BusinessesPage({ businesses, zones, employees, positions, profile, ops,
 
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title="ธุรกิจและโซน" subtitle="จัดการธุรกิจและโซนภายในแต่ละธุรกิจ">
+      <PageHeader title="ธุรกิจและโซน" hint="จัดการธุรกิจและโซนภายในแต่ละธุรกิจ">
         {isOwner && (
           <button onClick={() => { setEditingBiz({}); setShowBizModal(true); }} className="flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium">
             <Plus className="w-4 h-4" /> เพิ่มธุรกิจ

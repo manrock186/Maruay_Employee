@@ -142,6 +142,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 [data-theme="dark"] .bg-stone-50\/50 { background-color: rgba(23,23,26,0.5) !important; }
 [data-theme="dark"] .bg-stone-100 { background-color: #212125 !important; }
 [data-theme="dark"] .bg-stone-200 { background-color: #2c2c31 !important; }
+[data-theme="dark"] .stroke-stone-200 { stroke: #3a3a40 !important; }
 [data-theme="dark"] .bg-stone-300 { background-color: #3a3a40 !important; }
 [data-theme="dark"] .bg-stone-400 { background-color: #52525b !important; }
 [data-theme="dark"] .bg-stone-700 { background-color: #3f3f46 !important; }

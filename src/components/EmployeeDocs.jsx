@@ -2,18 +2,16 @@ import React, { useState } from 'react';
 import { Globe, Plus, Trash2 } from 'lucide-react';
 import { DOC_TYPES, MAIN_DOC_TYPES, docName, newDoc, expiryStatus, parseDay } from '../lib/employeeDocs.js';
 import { DocList, MultiDocUpload } from './DocFiles.jsx';
+import { StatusChip } from '../ui/index.jsx';
 
 // ============ เอกสารแรงงานต่างชาติ: ฟอร์มกรอก + หน้ารายละเอียด ============
 const inputCls = 'w-full min-w-0 min-h-[44px] px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600 bg-white';
-const TONE = {
-  ok: 'px-2 py-0.5 bg-emerald-50 text-emerald-700', warn: 'px-2 py-0.5 bg-orange-100 text-orange-800',
-  bad: 'px-2 py-0.5 bg-red-100 text-red-700', none: 'text-stone-500',
-};
+const TONE = { ok: 'done', warn: 'soon', bad: 'now', none: 'wait' };
 const thDay = (s) => parseDay(s)?.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
 
 function ExpiryPill({ endDate, warnMonths }) {
   const { tone, text } = expiryStatus(endDate, warnMonths);
-  return <span className={`inline-flex text-xs font-medium rounded ${TONE[tone]}`}>{text}</span>;
+  return <StatusChip tone={TONE[tone]}>{text}</StatusChip>;
 }
 
 function Box({ children }) {

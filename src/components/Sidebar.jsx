@@ -25,6 +25,8 @@ function Sidebar({ view, setView, profile, groups, businesses, accessibleBiz, ac
   };
 
   const row = (active) => `w-full min-h-[48px] lg:min-h-[42px] flex items-center gap-3 px-3 py-2 rounded-lg text-base lg:text-sm text-left transition-colors ${active ? 'bg-amber-500 text-emerald-950 font-semibold' : 'text-emerald-50 hover:bg-emerald-900 hover:text-white'}`;
+  // เมนูย่อย: มือถือ = ตารางไอคอน 3 ช่อง คำสั้นใต้ไอคอน · จอคอม = แถวเดิม
+  const tile = (active) => `relative min-w-0 min-h-[84px] lg:min-h-[42px] flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:gap-3 px-1 lg:px-3 py-2 rounded-xl lg:rounded-lg text-xs lg:text-sm text-center lg:text-left transition-colors ${active ? 'bg-amber-500 text-emerald-950 font-semibold' : 'bg-emerald-900 lg:bg-transparent text-white lg:text-emerald-50 hover:bg-emerald-800 lg:hover:bg-emerald-900'}`;
   const activeBiz = activeBusinessId ? businesses.find((b) => b.id === activeBusinessId) : null;
 
   return (
@@ -68,15 +70,15 @@ function Sidebar({ view, setView, profile, groups, businesses, accessibleBiz, ac
                 </button>
               ) : g.title && <div className="px-3 pt-1.5 pb-1 text-xs text-emerald-200">{g.title}</div>}
               {!shut && (
-                <div className={g.collapsible ? 'ml-5 pl-2 border-l border-emerald-700' : ''}>
+                <div className={`grid grid-cols-3 gap-2 lg:block ${g.collapsible ? 'lg:ml-5 lg:pl-2 lg:border-l border-emerald-700' : ''}`}>
                   {g.items.map((c) => {
                     const CIcon = c.icon;
                     const active = view === c.id;
                     return (
-                      <button key={c.id} onClick={() => navClick(c.id)} aria-current={active ? 'page' : undefined} className={row(active)}>
-                        <CIcon className="w-5 h-5 shrink-0" />
-                        <span className="flex-1">{c.label}</span>
-                        <Badge n={c.badge} active={active} />
+                      <button key={c.id} onClick={() => navClick(c.id)} aria-current={active ? 'page' : undefined} className={tile(active)}>
+                        <CIcon className="w-7 h-7 lg:w-5 lg:h-5 shrink-0" aria-hidden="true" />
+                        {c.short ? <><span className="lg:hidden leading-snug">{c.short}</span><span className="hidden lg:block flex-1">{c.label}</span></> : <span className="lg:flex-1 leading-snug">{c.label}</span>}
+                        <span className="absolute top-1.5 right-1.5 lg:static"><Badge n={c.badge} active={active} /></span>
                       </button>
                     );
                   })}

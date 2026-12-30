@@ -1,22 +1,22 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Users, Building2, MapPin, LogOut, Plus, Edit2, Trash2, Search, X, UserCircle, Shield, Camera, Calendar, Phone, Mail, AlertCircle, CheckCircle2, Award, Clock, CreditCard, FileText, Paperclip, Wallet, TrendingUp, TrendingDown, Hash, ChevronRight } from 'lucide-react';
+import { Users, Building2, MapPin, LogOut, Plus, Edit2, Trash2, Search, X, UserCircle, Shield, Camera, Calendar, Phone, Mail, AlertCircle, CheckCircle2, Award, Clock, CreditCard, FileText, Paperclip, Wallet, TrendingUp, TrendingDown, Hash, ShieldCheck, CalendarOff, Briefcase, Cake, Siren, IdCard, StickyNote } from 'lucide-react';
 import { hasSalarySplit, businessPositionId, businessBaseSalary } from '../lib/business.js';
 import { dispName, NATIONALITIES, natLabel, natFlag, isForeign, RESIGN_REASONS, resignLabel, isActive, SALARY_REASONS, salaryReasonLabel } from '../lib/format.js';
 import { WEEKDAY_LABELS, monthlyHolidayQuota, holidayQuotaHint, holidaySchemeLabel } from '../lib/holidays.js';
 import { MONTH_NAMES, fmtMoney, fmt, holidayStats } from '../lib/payroll.js';
 import { deleteDocument, resizeImage } from '../lib/storage.js';
 import { useIsMobile } from '../lib/hooks.js';
-import { docsOf, toFormDoc, docsError, diffDocs } from '../lib/employeeDocs.js';
+import { docsOf, latestDocs, expiryStatus, toFormDoc, docsError, diffDocs } from '../lib/employeeDocs.js';
 import { sso } from '../lib/sso.js';
 import { photoPatch } from '../lib/employeeColumns.js';
 import { SsoPanel } from '../components/SsoPanel.jsx';
 import { DocList, MultiDocUpload } from '../components/DocFiles.jsx';
 import { EmployeeDocsEditor, EmployeeDocsView } from '../components/EmployeeDocs.jsx';
-import { Modal, FormField, FormActions, EmptyState, PageHeader, Avatar, InfoItem, DetailBlock } from '../ui/index.jsx';
+import { Modal, FormField, FormActions, EmptyState, PageHeader, Avatar, DetailBlock, IconAction, StackCard, StackSection, StatusChip } from '../ui/index.jsx';
 
 // ============ EMPLOYEES PAGE ============
 function EmployeesPage({ businesses, zones, positions, employees, profile, activeBusinessId, activeZoneId, setActiveZoneId, publicHolidays = [], employeeDocs = null, expiryWarnMonths = 2, ops }) {
-  const isMobile = useIsMobile();
+  const compact = useIsMobile(1023); // มือถือ จอพับ แท็บเล็ต = ตารางรูป
   const [editing, setEditing] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [viewing, setViewing] = useState(null);
@@ -158,14 +158,14 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
 
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title={filteredZoneName ? `พนักงาน — ${filteredZoneName}` : 'พนักงาน'} subtitle={`${visibleEmployees.length} คน${filteredZoneName ? ' ในโซนนี้' : (allMode ? ' รวมทุกธุรกิจ' : '')}`}>
+      <PageHeader title={filteredZoneName ? `พนักงาน — ${filteredZoneName}` : 'พนักงาน'} subtitle={`${visibleEmployees.length} คน`}>
         {canWrite && !allMode && targetBusinessId && (
-          <button onClick={() => { setEditing({}); setShowModal(true); }} className="flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium"><Plus className="w-5 h-5" /> เพิ่มพนักงาน</button>
+          <button onClick={() => { setEditing({}); setShowModal(true); }} className="flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium"><Plus className="w-5 h-5" /> เพิ่ม<span className="hidden lg:inline -ml-2">พนักงาน</span></button>
         )}
       </PageHeader>
       <div className="p-3 md:p-8">
         {allMode && canWrite && (
-          <p className="mb-3 px-1 text-sm text-stone-600">จะเพิ่มพนักงานใหม่ ให้เลือกธุรกิจ{isMobile ? 'ที่แถบบนสุด' : 'ที่เมนูข้าง'}ก่อน</p>
+          <p className="mb-3 px-1 flex items-center gap-2 text-sm text-stone-600"><Building2 className="w-4 h-4 shrink-0" aria-hidden="true" />เลือกธุรกิจ{compact ? 'ด้านบน' : 'ที่เมนูข้าง'}ก่อน ถึงจะเพิ่มคนได้</p>
         )}
         {(isOwner || isBM) && activeZoneId && (
           <div className="mb-4 inline-flex items-center gap-2 px-3 py-1.5 bg-amber-100 border border-amber-200 rounded-full text-sm text-amber-800">
@@ -176,10 +176,10 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
         <div className="flex flex-wrap gap-2 md:gap-3 mb-4 md:mb-6">
           <div className="relative basis-full md:basis-0 md:flex-1 min-w-[240px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-stone-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="ค้นหาพนักงาน" placeholder="ค้นหาชื่อ เลขพนักงาน หรือเบอร์โทร" className="w-full min-h-[48px] md:min-h-[44px] pl-11 pr-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600 bg-white" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="ค้นหาพนักงาน" placeholder="ชื่อ เลข หรือเบอร์โทร" className="w-full min-h-[48px] md:min-h-[44px] pl-11 pr-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600 bg-white" />
           </div>
           <div role="group" aria-label="สถานะพนักงาน" className="flex-1 md:flex-none inline-flex rounded-lg border border-stone-300 overflow-hidden">
-            {[['active', 'ทำงานอยู่'], ['resigned', 'ลาออกแล้ว'], ['all', 'ทั้งหมด']].map(([v, label]) => (
+            {[['active', 'ทำงานอยู่'], ['resigned', 'ลาออก'], ['all', 'ทั้งหมด']].map(([v, label]) => (
               <button key={v} onClick={() => setStatusFilter(v)} aria-pressed={statusFilter === v} className={`flex-1 md:flex-none min-h-[44px] px-3 text-sm font-medium whitespace-nowrap ${statusFilter === v ? 'bg-emerald-900 text-white' : 'bg-white text-stone-600 hover:bg-stone-50'}`}>{label}</button>
             ))}
           </div>
@@ -195,14 +195,8 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
           search.trim() || activeZoneId || statusFilter !== 'active'
             ? <EmptyState icon={Search} title="ไม่พบพนักงาน" description="ลองพิมพ์คำอื่น หรือล้างตัวกรองแล้วดูใหม่" action={<button onClick={() => { setSearch(''); setStatusFilter('active'); setActiveZoneId(null); }} className="min-h-[44px] px-5 rounded-lg border border-stone-300 bg-white text-sm font-medium text-stone-800">ล้างตัวกรอง</button>} />
             : <EmptyState icon={Users} title="ยังไม่มีพนักงาน" description="กดปุ่ม 'เพิ่มพนักงาน' เพื่อเริ่มต้น" />
-        ) : isMobile ? (
-          <ul className="bg-white rounded-2xl border border-stone-200 divide-y divide-stone-100 overflow-hidden">
-            {visibleEmployees.map((emp) => {
-              const zone = zones.find((z) => z.id === emp.zoneId);
-              const pos = positions.find((p) => p.id === (activeBusinessId ? businessPositionId(emp, activeBusinessId) : emp.positionId));
-              return <EmployeeRow key={emp.id} emp={emp} pos={pos} zone={zone} biz={allMode ? businesses.find((b) => b.id === emp.businessId) : null} onOpen={() => setViewing(emp)} />;
-            })}
-          </ul>
+        ) : compact ? (
+          <PeopleStacks people={visibleEmployees} positions={positions} businesses={businesses} byBusiness={allMode} businessId={activeBusinessId} docs={employeeDocs} warnMonths={expiryWarnMonths} onOpen={setViewing} />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {visibleEmployees.map((emp) => {
@@ -287,36 +281,50 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
   );
 }
 
-// แถวพนักงานบนมือถือ: แตะที่แถว = เปิดรายละเอียด · ปุ่มโทรศัพท์ = โทรออกเลย (หนึ่งจอเห็นหลายคน ไม่ต้องเลื่อนทีละรูปใหญ่)
-function EmployeeRow({ emp, pos, zone, biz, onOpen }) {
-  const display = dispName(emp);
-  const resigned = !isActive(emp);
-  const realName = emp.nickname?.trim() && emp.nickname.trim() !== emp.name?.trim() ? emp.name : '';
-  const line2 = [pos?.name || 'ยังไม่กำหนดตำแหน่ง', zone?.name || (pos?.crossZone ? 'ไม่จำกัดโซน' : '')].filter(Boolean).join(' · ');
-  const extra = (emp.additionalBusinessIds || []).length;
-  const line3 = [biz?.name, isForeign(emp.nationality) ? `${natFlag(emp.nationality)} ${natLabel(emp.nationality)}` : '', extra ? `ดูแลอีก ${extra} ธุรกิจ` : ''].filter(Boolean).join(' · ');
+// ตารางรูปพนักงาน จัดกองตามตำแหน่ง (ดูทุกธุรกิจ = กองตามธุรกิจ) · กดรูป = เปิดรายละเอียด · กดหัวกอง = พับ
+// มุมรูป: ธงชาติ (ต่างชาติ) และป้ายเอกสารหมด/ใกล้หมด
+function PeopleStacks({ people, positions, businesses, byBusiness, businessId, docs, warnMonths, onOpen }) {
+  const [shut, setShut] = useState({});
+  const keyOf = (e) => (byBusiness ? e.businessId : (businessId ? businessPositionId(e, businessId) : e.positionId)) || '';
+  const groups = [...(byBusiness ? businesses : positions), { id: '', name: byBusiness ? 'ไม่มีธุรกิจ' : 'ยังไม่มีตำแหน่ง' }]
+    .map((g) => ({ id: g.id, name: g.name, list: people.filter((e) => keyOf(e) === g.id) }));
+  const known = new Set(groups.map((g) => g.id));
+  groups[groups.length - 1].list.push(...people.filter((e) => !known.has(keyOf(e)))); // ตำแหน่ง/ธุรกิจที่ถูกลบไปแล้ว ไม่ให้คนหาย
   return (
-    <li className="flex items-stretch">
-      <button type="button" onClick={onOpen} className={`flex-1 min-w-0 flex items-center gap-3 pl-3 py-2.5 text-left active:bg-stone-50 ${resigned ? 'opacity-75' : ''}`}>
-        {emp.photo ? <img src={emp.photo} alt="" loading="lazy" className={`w-16 h-16 rounded-xl object-cover object-top bg-stone-100 shrink-0 ${resigned ? 'grayscale' : ''}`} />
-          : <span className={`w-16 h-16 rounded-xl flex items-center justify-center shrink-0 text-white text-xl font-semibold ${resigned ? 'bg-stone-500' : 'bg-emerald-800'}`}>{display.slice(0, 1)}</span>}
-        <span className="flex-1 min-w-0">
-          <span className="flex items-baseline gap-2">
-            <span className="font-semibold text-lg leading-snug text-stone-800 truncate">{display}</span>
-            <span className="text-xs text-stone-500 tabular-nums shrink-0">#{emp.employeeNumber || '—'}</span>
-          </span>
-          {realName && <span className="block text-xs text-stone-500 truncate">{realName}</span>}
-          <span className="block text-sm text-stone-700 truncate">{line2}</span>
-          {(line3 || resigned) && <span className="block text-xs text-stone-500 truncate">{resigned && <b className="font-semibold text-stone-700">ลาออกแล้ว{line3 ? ' · ' : ''}</b>}{line3}</span>}
-        </span>
-        {!emp.phone && <ChevronRight className="w-5 h-5 mr-3 text-stone-400 shrink-0" />}
-      </button>
-      {emp.phone && (
-        <a href={`tel:${emp.phone.replace(/[^0-9+]/g, '')}`} aria-label={`โทรหา ${display}`} className="w-16 shrink-0 flex items-center justify-center text-emerald-800 active:bg-emerald-50">
-          <span className="w-11 h-11 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center"><Phone className="w-5 h-5" /></span>
-        </a>
-      )}
-    </li>
+    <div className="space-y-3">
+      {groups.filter((g) => g.list.length).map((g) => (
+        <StackCard key={g.id || 'none'} open={!shut[g.id]} onToggle={() => setShut((s) => ({ ...s, [g.id]: !s[g.id] }))} icon={byBusiness ? Building2 : Award} title={g.name} value={g.list.length}>
+          <div className="p-3 grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-x-2.5 gap-y-3">
+            {g.list.map((e) => <PersonTile key={e.id} emp={e} docs={docs ? docsOf(docs, e.id) : []} warnMonths={warnMonths} onOpen={() => onOpen(e)} />)}
+          </div>
+        </StackCard>
+      ))}
+    </div>
+  );
+}
+
+// เอกสารที่แย่ที่สุดของคนนี้: { tone, n } · null = ไม่มีอะไรต้องเตือน
+const docAlert = (docs, warnMonths) => {
+  const tones = latestDocs(docs || []).map((d) => expiryStatus(d.endDate, warnMonths).tone);
+  const bad = tones.filter((t) => t === 'bad').length, warn = tones.filter((t) => t === 'warn').length;
+  return bad ? { tone: 'now', n: bad, text: 'หมดแล้ว' } : warn ? { tone: 'soon', n: warn, text: 'ใกล้หมด' } : null;
+};
+
+function PersonTile({ emp, docs, warnMonths, onOpen }) {
+  const name = dispName(emp);
+  const resigned = !isActive(emp);
+  const alertDoc = !resigned && docAlert(docs, warnMonths);
+  return (
+    <button type="button" onClick={onOpen} className="min-w-0 text-center rounded-2xl active:bg-stone-100">
+      <span className="relative block aspect-square rounded-2xl overflow-hidden bg-stone-100">
+        {emp.photo ? <img src={emp.photo} alt="" loading="lazy" className={`w-full h-full object-cover object-top ${resigned ? 'grayscale opacity-70' : ''}`} />
+          : <span className={`w-full h-full flex items-center justify-center text-white text-3xl font-semibold ${resigned ? 'bg-stone-500' : 'bg-emerald-800'}`}>{name.slice(0, 1)}</span>}
+        {isForeign(emp.nationality) && <span className="absolute bottom-1 left-1 w-7 h-7 rounded-full bg-white border border-stone-200 flex items-center justify-center text-sm leading-none" title={natLabel(emp.nationality)}>{natFlag(emp.nationality)}<span className="sr-only">{natLabel(emp.nationality)}</span></span>}
+        {alertDoc && <span className={`absolute top-1 right-1 w-7 h-7 rounded-full flex items-center justify-center ${alertDoc.tone === 'now' ? 'bg-rose-700 text-white' : 'bg-yellow-400 text-yellow-950'}`} title={`เอกสาร${alertDoc.text}`}>{alertDoc.tone === 'now' ? <AlertCircle className="w-4 h-4" aria-hidden="true" /> : <Clock className="w-4 h-4" aria-hidden="true" />}<span className="sr-only">เอกสาร{alertDoc.text}</span></span>}
+      </span>
+      <span className="block mt-1 pb-1 text-base font-semibold leading-snug text-stone-800 truncate">{name}</span>
+      {resigned && <span className="block -mt-1 pb-1 text-xs text-stone-600">ลาออก</span>}
+    </button>
   );
 }
 
@@ -530,6 +538,7 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
   const initials = display.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase() || '?';
   const foreign = isForeign(employee.nationality);
   const [showCard, setShowCard] = useState(false);
+  const docWarn = !resigned ? docAlert(docs, expiryWarnMonths) : null;
 
   // ข้อความสถานะวันหมดอายุ (บัตรประจำตัว)
   const expLabel = (d) => {
@@ -542,9 +551,9 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
     <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`รายละเอียดพนักงาน ${display}`} className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-4xl max-h-[94vh] sm:max-h-[92vh] flex flex-col overflow-hidden">
         <div className="px-4 sm:px-6 py-2.5 border-b border-stone-200 flex items-center justify-between gap-2">
-          <h2 className="font-semibold text-stone-800">รายละเอียดพนักงาน</h2>
+          <span className="text-sm text-stone-600 tabular-nums">#{employee.employeeNumber || '—'}</span>
           <div className="flex items-center gap-2">
-            {canResign && <button onClick={() => setShowCard(true)} className="flex items-center gap-1.5 min-h-[44px] px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-sm font-medium whitespace-nowrap"><CreditCard className="w-4 h-4" /> บัตรพนักงาน</button>}
+            {canResign && <button onClick={() => setShowCard(true)} className="hidden md:flex items-center gap-1.5 min-h-[44px] px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-sm font-medium whitespace-nowrap"><CreditCard className="w-4 h-4" /> บัตรพนักงาน</button>}
             <button onClick={onClose} aria-label="ปิด" className="w-11 h-11 -mr-2 flex items-center justify-center hover:bg-stone-100 rounded-lg text-stone-700"><X className="w-5 h-5" /></button>
           </div>
         </div>
@@ -561,44 +570,22 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
                 {employee.photo ? <img src={employee.photo} alt={display} className="md:hidden w-24 h-24 rounded-2xl object-cover object-top bg-stone-100 shrink-0" />
                   : <div className="md:hidden w-24 h-24 rounded-2xl bg-emerald-800 text-white text-3xl font-semibold flex items-center justify-center shrink-0">{initials}</div>}
                 <div className="min-w-0">
-                  <div className="text-sm text-stone-500 tabular-nums">#{employee.employeeNumber || '—'}</div>
                   <h1 className="text-2xl md:text-3xl font-bold text-stone-800 leading-snug">{display}</h1>
                   {hasNick && <div className="text-sm text-stone-600">{employee.name}</div>}
                 </div>
               </div>
-              {employee.phone && !resigned && (
-                <a href={`tel:${employee.phone.replace(/[^0-9+]/g, '')}`} className="md:hidden mt-3 min-h-[48px] flex items-center justify-center gap-2 rounded-xl border border-emerald-700 text-emerald-800 font-semibold"><Phone className="w-5 h-5" />โทร {employee.phone}</a>
-              )}
               <div className="flex flex-wrap items-center gap-2 mt-2">
-                {pos && <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-100 text-emerald-800 text-sm font-medium rounded-md"><Award className="w-3.5 h-3.5" />{pos.name}</span>}
-                {zone ? <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-stone-100 text-stone-700 text-sm rounded-md"><MapPin className="w-3.5 h-3.5" />{zone.name}</span>
-                  : pos?.crossZone && <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-100 text-amber-800 text-sm font-medium rounded-md"><MapPin className="w-3.5 h-3.5" />ไม่จำกัดโซน</span>}
-                {employee.nationality && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-sky-50 text-sky-800 text-sm rounded-md"><span className="leading-none">{natFlag(employee.nationality)}</span>{natLabel(employee.nationality)}</span>}
+                {pos && <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-stone-100 text-stone-800 text-sm font-medium rounded-full"><Award className="w-3.5 h-3.5" />{pos.name}</span>}
+                {zone ? <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-stone-100 text-stone-800 text-sm rounded-full"><MapPin className="w-3.5 h-3.5" />{zone.name}</span>
+                  : pos?.crossZone && <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-stone-100 text-stone-800 text-sm font-medium rounded-full"><MapPin className="w-3.5 h-3.5" />ทุกโซน</span>}
+                {employee.nationality && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-stone-100 text-stone-800 text-sm rounded-full"><span className="leading-none">{natFlag(employee.nationality)}</span>{natLabel(employee.nationality)}</span>}
               </div>
-              {additionalBizs.length > 0 && (
-                <div className="mt-3 p-3 bg-sky-50/60 border border-sky-200 rounded-lg">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-sky-900 mb-1.5">
-                    <Building2 className="w-3.5 h-3.5" />ดูแลธุรกิจ ({1 + additionalBizs.length} ที่)
-                  </div>
-                  <div className="space-y-1">
-                    {[primaryBiz, ...additionalBizs].filter(Boolean).map((b, i) => {
-                      const bp = positions.find((p) => p.id === businessPositionId(employee, b.id));
-                      const bsal = businessBaseSalary(employee, b.id);
-                      return (
-                        <div key={b.id} className="flex items-center justify-between gap-2 px-2 py-1 bg-white border border-stone-200 rounded text-xs">
-                          <span className="flex items-center gap-1.5">
-                            <span className="font-medium text-stone-800">{b.name}</span>
-                            {i === 0 && <span className="text-2xs text-emerald-600">หลัก</span>}
-                            {bp && <span className="text-stone-500">• {bp.name}</span>}
-                          </span>
-                          {canRaise && bsal > 0 && <span className="text-stone-600">{fmtMoney(bsal)} ฿</span>}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {canRaise && hasSalarySplit(employee) && <p className="text-2xs text-sky-700 mt-1.5">แยกเงินเดือน + ทำสลิปแยกต่อธุรกิจ</p>}
-                </div>
-              )}
+              {/* ปุ่มลัด (มือถือ/จอพับ) */}
+              <div className="md:hidden mt-4 flex gap-2 empty:hidden">
+                {employee.phone && !resigned && <IconAction icon={Phone} label="โทร" href={`tel:${employee.phone.replace(/[^0-9+]/g, '')}`} />}
+                {canResign && <IconAction icon={IdCard} label="บัตร" onClick={() => setShowCard(true)} />}
+                {canRaise && !resigned && <IconAction icon={TrendingUp} label="ปรับเงิน" onClick={onRaise} />}
+              </div>
               {resigned && (
                 <div className="mt-3 p-3 bg-stone-100 border border-stone-300 rounded-lg">
                   <div className="flex items-center gap-1.5 text-sm font-medium text-stone-700 mb-1">
@@ -611,48 +598,44 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
                   </div>
                 </div>
               )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 mt-5">
-                <div className={employee.phone && !resigned ? 'hidden md:block' : ''}><InfoItem icon={Phone} label="เบอร์โทร" value={employee.phone} /></div>
-                <InfoItem icon={Mail} label="อีเมล" value={employee.email} />
-                <InfoItem icon={Calendar} label="วันเริ่มงาน" value={fmt(employee.startDate)} hint={yos != null ? `${yos} ปี` : null} />
-                <InfoItem icon={Calendar} label="วันเกิด" value={fmt(employee.birthDate)} />
-                <InfoItem icon={UserCircle} label="หัวหน้าโดยตรง" value={dispName(mgr) || null} />
-                <InfoItem icon={Shield} label="ผู้ติดต่อฉุกเฉิน" value={employee.emergencyContact} />
-              </div>
+              {/* ข้อมูลหลัก: ไอคอน + ค่า (ช่องที่ว่างไม่โชว์) */}
+              <dl className="mt-4 grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6">
+                {[
+                  [Phone, 'เบอร์โทร', employee.phone],
+                  [Mail, 'อีเมล', employee.email],
+                  [Briefcase, 'เริ่มงาน', employee.startDate && `${fmt(employee.startDate)}${yos != null ? ` · ${yos} ปี` : ''}`],
+                  [Cake, 'วันเกิด', fmt(employee.birthDate)],
+                  [UserCircle, 'หัวหน้า', mgr && dispName(mgr), true],
+                  [Siren, 'ติดต่อฉุกเฉิน', employee.emergencyContact, true],
+                ].filter(([, , v]) => v).map(([Icon, label, v, show]) => (
+                  <div key={label} title={label} className="min-h-[48px] py-2 flex items-center gap-3 border-b border-stone-200">
+                    <dt className="shrink-0 text-stone-600"><Icon className="w-5 h-5" aria-hidden="true" /><span className="sr-only">{label}</span></dt>
+                    <dd className="min-w-0 break-words text-stone-800">{show && <span className="text-stone-600">{label} </span>}{v}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </div>
 
+          {/* การ์ดซ้อน: กดกางทีละเรื่อง */}
+          <div className="px-4 sm:px-6 pb-6 space-y-3">
           {(foreign || docs?.length > 0) && (
-            <div className="px-4 sm:px-6 pb-2">
+            <StackSection icon={CreditCard} tone={docWarn ? docWarn.tone : 'wait'} title="เอกสาร" chips={docWarn && <StatusChip tone={docWarn.tone}>{docWarn.n} {docWarn.text}</StatusChip>}>
               <EmployeeDocsView docs={docs} employee={employee} canView={isOwner} warnMonths={expiryWarnMonths} />
-            </div>
+            </StackSection>
           )}
 
           {employee.applicationDocs?.length > 0 && (
-            <div className="px-4 sm:px-6 pb-2">
-              <div className="bg-stone-50 border border-stone-200 rounded-xl p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <Paperclip className="w-4 h-4 text-stone-600" />
-                  <h3 className="text-sm font-medium text-stone-800">เอกสารสมัครงาน</h3>
-                </div>
-                <DocList paths={employee.applicationDocs} canView={isOwner} />
-              </div>
-            </div>
+            <StackSection icon={Paperclip} title="ใบสมัครงาน" value={employee.applicationDocs.length}>
+              <DocList paths={employee.applicationDocs} canView={isOwner} />
+            </StackSection>
           )}
 
-          {(employee.address || employee.nationalId || employee.idCardExpiry || employee.notes) && (
-            <div className="px-4 sm:px-6 pb-6 space-y-3 pt-4">
-              {employee.address && <DetailBlock icon={MapPin} label="ที่อยู่" value={employee.address} />}
-              {employee.nationalId && <DetailBlock icon={Shield} label="เลขบัตรประชาชน" value={employee.nationalId} mono />}
-              {employee.idCardExpiry && <DetailBlock icon={Shield} label="บัตรประจำตัวหมดอายุ" value={`${fmt(employee.idCardExpiry)} • ${expLabel(employee.idCardExpiry)}`} />}
-              {employee.notes && <DetailBlock icon={Edit2} label="บันทึกเพิ่มเติม" value={employee.notes} />}
-            </div>
-          )}
           {canRaise && (
-            <div className="px-4 sm:px-6 pb-6">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2 flex-wrap"><Wallet className="w-4 h-4 text-stone-500" /><h3 className="font-medium text-stone-700">เงินเดือนปัจจุบัน {fmtMoney(employee.baseSalary)} ฿</h3>{employee.onProbation && Number(employee.probationSalary) > 0 && <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-100 text-amber-800 text-xs font-medium rounded"><Clock className="w-3 h-3" />ทดลองงาน {fmtMoney(employee.probationSalary)} ฿ • {employee.probationMonths || 0} รอบบิล</span>}</div>
-                {!resigned && <button onClick={onRaise} className="flex items-center gap-1.5 min-h-[44px] px-3 text-emerald-700 hover:bg-emerald-50 border border-emerald-300 rounded-lg text-sm font-medium whitespace-nowrap"><TrendingUp className="w-3.5 h-3.5" /> ปรับเงินเดือน</button>}
+            <StackSection icon={Wallet} title="เงินเดือน" value={fmtMoney(employee.baseSalary)} chips={salaryHistory?.some((x) => x.status === 'pending') && <StatusChip tone="soon">รอปรับ</StatusChip>}>
+              <div className="flex items-center justify-between gap-2 flex-wrap mb-3 empty:hidden">
+                {employee.onProbation && Number(employee.probationSalary) > 0 && <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-100 text-amber-800 text-xs font-medium rounded"><Clock className="w-3 h-3" />ทดลองงาน {fmtMoney(employee.probationSalary)} ฿ • {employee.probationMonths || 0} รอบบิล</span>}
+                {!resigned && <button onClick={onRaise} className="hidden md:flex items-center gap-1.5 min-h-[44px] px-3 text-emerald-700 hover:bg-emerald-50 border border-emerald-300 rounded-lg text-sm font-medium whitespace-nowrap"><TrendingUp className="w-3.5 h-3.5" /> ปรับเงินเดือน</button>}
               </div>
               {salaryHistory === null ? (
                 <div className="text-xs text-stone-400">กำลังโหลดประวัติ...</div>
@@ -683,21 +666,16 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
                   })}
                 </div>
               )}
-            </div>
+            </StackSection>
           )}
           {canRaise && (
-            <div className="px-4 sm:px-6 pb-6">
-              <div className="flex items-center gap-2 mb-3"><Shield className="w-4 h-4 text-stone-500" /><h3 className="font-medium text-stone-700">ประกันสังคม</h3></div>
+            <StackSection icon={ShieldCheck} title="ประกันสังคม">
               <SsoPanel employee={employee} businesses={businesses} isOwner={isOwner} />
-            </div>
+            </StackSection>
           )}
           {canRaise && (
-            <div className="px-4 sm:px-6 pb-6">
-              <div className="flex items-center gap-2 mb-3 flex-wrap">
-                <Calendar className="w-4 h-4 text-stone-500" />
-                <h3 className="font-medium text-stone-700">สถิติวันหยุด</h3>
-                <span className="inline-flex items-center px-2 py-0.5 bg-stone-100 text-stone-600 text-xs font-medium rounded">{holidaySchemeLabel(employee)}</span>
-              </div>
+            <StackSection icon={CalendarOff} title="วันหยุด" chips={hstats?.recent?.excessDays > 0 && <StatusChip tone="soon" label="วัน หยุดเกินรวม 12 งวดล่าสุด">เกิน {Math.round(hstats.recent.excessDays * 100) / 100} วัน</StatusChip>}>
+              <div className="mb-3 text-sm text-stone-600">{holidaySchemeLabel(employee)}</div>
               {hstats === null ? (
                 <div className="text-xs text-stone-400">กำลังโหลด...</div>
               ) : hstats.list.length === 0 ? (
@@ -739,19 +717,46 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
                   </>
                 );
               })()}
-            </div>
+            </StackSection>
           )}
           {reports.length > 0 && (
-            <div className="px-4 sm:px-6 pb-6">
-              <div className="flex items-center gap-2 mb-3"><Users className="w-4 h-4 text-stone-500" /><h3 className="font-medium text-stone-700">ลูกน้องโดยตรง ({reports.length} คน)</h3></div>
+            <StackSection icon={Users} title="ลูกน้อง" value={reports.length}>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {reports.map((r) => {
                   const rp = positions.find((p) => p.id === r.positionId);
                   return (<div key={r.id} className="flex items-center gap-3 p-2.5 bg-stone-50 rounded-lg"><Avatar photo={r.photo} name={dispName(r)} size={36} /><div className="min-w-0"><div className="text-sm font-medium text-stone-800 truncate"><span className="font-mono text-xs text-stone-400 mr-1.5">#{r.employeeNumber}</span>{dispName(r)}</div><div className="text-xs text-stone-500 truncate">{rp?.name || '—'}</div></div></div>);
                 })}
               </div>
-            </div>
+            </StackSection>
           )}
+          {additionalBizs.length > 0 && (
+            <StackSection icon={Building2} title="ดูแลธุรกิจ" value={1 + additionalBizs.length}>
+              <div className="divide-y divide-stone-200">
+                {[primaryBiz, ...additionalBizs].filter(Boolean).map((b, i) => {
+                  const bp = positions.find((p) => p.id === businessPositionId(employee, b.id));
+                  const bsal = businessBaseSalary(employee, b.id);
+                  return (
+                    <div key={b.id} className="min-h-[52px] py-2 flex items-center justify-between gap-3">
+                      <span className="min-w-0"><span className="block font-medium text-stone-800">{b.name}{i === 0 && <span className="text-xs font-normal text-stone-600"> · หลัก</span>}</span>{bp && <span className="block text-xs text-stone-600">{bp.name}</span>}</span>
+                      {canRaise && bsal > 0 && <span className="tabular-nums whitespace-nowrap text-stone-800">{fmtMoney(bsal)}</span>}
+                    </div>
+                  );
+                })}
+              </div>
+              {canRaise && hasSalarySplit(employee) && <p className="text-xs text-stone-600 mt-1.5">แยกเงินเดือนและสลิปต่อธุรกิจ</p>}
+            </StackSection>
+          )}
+          {(employee.address || employee.nationalId || employee.idCardExpiry || employee.notes) && (
+            <StackSection icon={StickyNote} title="ที่อยู่ บัตร บันทึก">
+              <div className="space-y-3">
+              {employee.address && <DetailBlock icon={MapPin} label="ที่อยู่" value={employee.address} />}
+              {employee.nationalId && <DetailBlock icon={Shield} label="เลขบัตรประชาชน" value={employee.nationalId} mono />}
+              {employee.idCardExpiry && <DetailBlock icon={Shield} label="บัตรประจำตัวหมดอายุ" value={`${fmt(employee.idCardExpiry)} • ${expLabel(employee.idCardExpiry)}`} />}
+              {employee.notes && <DetailBlock icon={Edit2} label="บันทึกเพิ่มเติม" value={employee.notes} />}
+              </div>
+            </StackSection>
+          )}
+          </div>
         </div>
         {canWrite && (
           <div className="px-3 sm:px-6 py-3 border-t border-stone-200 bg-white flex justify-between gap-2 page-actions">
@@ -763,7 +768,7 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
               ))}
             </div>
             <div className="flex gap-2">
-              {isOwner && <button onClick={onDelete} className="flex items-center gap-2 px-3 sm:px-4 py-2 text-red-700 hover:bg-red-50 rounded-lg text-sm font-medium"><Trash2 className="w-4 h-4" /> ลบ</button>}
+              {(isOwner || !resigned) && <button onClick={onDelete} className="flex items-center gap-2 px-3 sm:px-4 py-2 text-red-700 hover:bg-red-50 rounded-lg text-sm font-medium"><Trash2 className="w-4 h-4" /> ลบ</button>}
               {!resigned && <button onClick={onEdit} className="flex items-center gap-2 px-6 py-2 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium"><Edit2 className="w-4 h-4" /> แก้ไข</button>}
             </div>
           </div>

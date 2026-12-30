@@ -40,7 +40,7 @@ function SettingsPage({ expiryWarnMonths, birthdayNotify, birthdayWarnDays, publ
 
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title="ตั้งค่า" subtitle="ตั้งค่าที่มีผลกับทั้งระบบ" />
+      <PageHeader title="ตั้งค่า" hint="ตั้งค่าที่มีผลกับทั้งระบบ" />
       <div className="p-8 max-w-2xl space-y-5">
         <div className="bg-white rounded-xl border border-stone-200 p-6">
           <div className="flex items-center gap-2.5 mb-1">

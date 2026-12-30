@@ -3,7 +3,7 @@ import { Users, Building2, Settings, Home, Shield, Network, KeyRound, Award, Clo
 // ============ รายการเมนูทั้งแอป (ใช้ร่วมกัน: เมนูข้าง Sidebar + แถบเมนูล่างบนมือถือ BottomNav) ============
 // กติกาว่าใครเห็นเมนูไหนอยู่ที่นี่ที่เดียว — แก้ที่นี่แล้วทั้งสองที่ตรงกันเสมอ
 
-// คืนกลุ่มเมนูเรียงตามที่แสดง: [{ id, title?, collapsible?, icon?, items: [{ id, label, icon, badge? }] }] (กลุ่มที่ไม่มีรายการถูกตัดออก)
+// คืนกลุ่มเมนูเรียงตามที่แสดง: [{ id, title?, collapsible?, icon?, items: [{ id, label, short?, icon, badge? }] }] (กลุ่มที่ไม่มีรายการถูกตัดออก) · short = คำสั้นใต้ไอคอนบนมือถือ
 function navGroups(profile, { myFormCount = 0, myFormsPending = 0 } = {}) {
   const { isOwner, isBM, canManagePayroll: canPay } = profile;
   const canManageBiz = isOwner || isBM;
@@ -15,14 +15,14 @@ function navGroups(profile, { myFormCount = 0, myFormsPending = 0 } = {}) {
     { id: 'payroll', label: 'ทำเงินเดือน', icon: Calculator, show: canPay && allowed('payroll') },
     { id: 'sso', label: 'ประกันสังคม', icon: Shield, show: canPay && allowed('payroll') },
     { id: 'commission', label: 'คอมมิชชั่น', icon: Percent, show: canPay && allowed('commission') },
-    { id: 'pool2', label: 'คอมก้อนที่ 2 (ค่าเช่า)', icon: Layers, show: canPay && allowed('commission') },
+    { id: 'pool2', label: 'คอมก้อนที่ 2 (ค่าเช่า)', short: 'คอมก้อน 2', icon: Layers, show: canPay && allowed('commission') },
     { id: 'advances', label: 'เบิกเงิน', icon: Banknote, show: canPay && (isOwner || (isBM && allowed('advances'))) },
     // "ไม่เห็นเงินเดือน" = ซ่อน เงินเดือน/คอมมิชชั่น/เบิกเงิน · ค่าห้องพนักงาน + งานเสริมประจำ (ไม่โชว์ยอดเงิน) ยังเห็น
-    { id: 'roomrent', label: 'ค่าห้องพนักงาน', icon: KeyRound, show: isOwner || (isBM && allowed('roomrent')) },
-    { id: 'recurringtasks', label: 'งานเสริมประจำ', icon: Sparkles, show: isOwner || (isBM && allowed('recurringtasks')) },
+    { id: 'roomrent', label: 'ค่าห้องพนักงาน', short: 'ค่าห้อง', icon: KeyRound, show: isOwner || (isBM && allowed('roomrent')) },
+    { id: 'recurringtasks', label: 'งานเสริมประจำ', short: 'งานเสริม', icon: Sparkles, show: isOwner || (isBM && allowed('recurringtasks')) },
     // "ส่งข้อมูล" โชว์ตามการมอบหมายรายบัญชี (ไม่ขึ้นกับ role/เมนูที่เปิด) — เจ้าของเห็นเสมอเพื่อกรอกแทน/ตรวจ
     { id: 'myforms', label: 'ส่งข้อมูล', icon: ClipboardList, show: isOwner || myFormCount > 0, badge: myFormsPending },
-    { id: 'dataforms', label: 'แบบฟอร์มข้อมูล', icon: FileText, show: isOwner },
+    { id: 'dataforms', label: 'แบบฟอร์มข้อมูล', short: 'แบบฟอร์ม', icon: FileText, show: isOwner },
   ];
 
   const groups = [
@@ -34,16 +34,16 @@ function navGroups(profile, { myFormCount = 0, myFormsPending = 0 } = {}) {
     { id: 'people', title: 'คนและองค์กร', items: [
       { id: 'employees', label: 'พนักงาน', icon: Users, show: allowed('employees') },
       { id: 'positions', label: 'ตำแหน่ง', icon: Award, show: allowed('positions') },
-      { id: 'businesses', label: 'ธุรกิจและโซน', icon: Building2, show: canManageBiz && allowed('businesses') },
-      { id: 'orgchart', label: 'แผนผังองค์กร', icon: Network, show: allowed('orgchart') },
+      { id: 'businesses', label: 'ธุรกิจและโซน', short: 'ธุรกิจ', icon: Building2, show: canManageBiz && allowed('businesses') },
+      { id: 'orgchart', label: 'แผนผังองค์กร', short: 'ผังองค์กร', icon: Network, show: allowed('orgchart') },
     ] },
     // คนที่ไม่มีสิทธิ์เงินเดือนไม่เห็นหัวข้อ "เงินเดือน" (เขาไม่ควรรู้ด้วยซ้ำว่าหน้าพวกนี้ไปคิดเงินเดือน)
     canPay
       ? { id: 'pay', title: 'เงินเดือน', icon: Wallet, collapsible: true, items: payItems }
       : { id: 'pay', title: 'งานประจำเดือน', items: payItems },
     { id: 'system', title: 'ดูแลระบบ', items: [
-      { id: 'users', label: 'ผู้ใช้ระบบ', icon: Shield, show: isOwner },
-      { id: 'auditlog', label: 'ประวัติการแก้ไข', icon: Clock, show: isOwner },
+      { id: 'users', label: 'ผู้ใช้ระบบ', short: 'ผู้ใช้', icon: Shield, show: isOwner },
+      { id: 'auditlog', label: 'ประวัติการแก้ไข', short: 'ประวัติ', icon: Clock, show: isOwner },
       { id: 'settings', label: 'ตั้งค่า', icon: Settings, show: isOwner },
     ] },
   ];
