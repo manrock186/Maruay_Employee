@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Receipt, CheckCircle2, Zap, Droplets, ListChecks, Check, PencilLine, Undo2 } from 'lucide-react';
+import { Receipt, CheckCircle2, Zap, Droplets, ListChecks, Check, PencilLine, Undo2, ChevronDown } from 'lucide-react';
 import { fmtMoney } from '../lib/payroll.js';
 import { bkkDate, billKey, billPeriodText, billTotal, filesFor, groupBills, meterName, shortDate } from '../lib/utilityBills.js';
+import { useIsMobile } from '../lib/hooks.js';
 import { utilityBills } from '../lib/utilityBillsDb.js';
 import { BillFiles } from './UtilityBillFiles.jsx';
 import { useUtilityMailCheck, CheckButton, CheckResult, lastCheckText } from './UtilityMailCheck.jsx';
@@ -35,7 +36,7 @@ function PaidButton({ meterId, year, month, bill, onChanged, inRow = false }) {
     setBusy(false);
     if (ok) { setOpen(false); onChanged?.(`${meterId}@${year}-${month}`, paid, date); }
   };
-  const btn = 'min-h-[40px] px-3 rounded-lg border text-sm font-medium whitespace-nowrap disabled:opacity-50';
+  const btn = 'min-h-[44px] px-3 rounded-lg border text-sm font-medium whitespace-nowrap disabled:opacity-50';
   const action = `${btn} inline-flex items-center gap-1.5 bg-white border-stone-400 text-stone-800 hover:bg-stone-50`;
   if (bill?.status === 'paid') return bill.checkedSource === 'manual' && bill.undo
     ? <button type="button" disabled={busy} onClick={() => run(false)} className={action}><Undo2 className="w-4 h-4" />แก้เป็นยังไม่จ่าย</button> : null;
@@ -43,7 +44,7 @@ function PaidButton({ meterId, year, month, bill, onChanged, inRow = false }) {
   return (
     <div className={`flex items-center gap-2 ${inRow ? 'absolute inset-y-px left-[59%] right-0 z-10 pr-5 justify-end bg-white whitespace-nowrap' : 'flex-wrap'}`}>
       <label className="text-xs text-stone-500 flex items-center gap-2">จ่ายวันที่
-        <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className="min-h-[40px] px-2 rounded-lg border border-stone-300 bg-white text-sm text-stone-800" />
+        <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className="min-h-[44px] px-2 rounded-lg border border-stone-300 bg-white text-sm text-stone-800" />
       </label>
       <button type="button" disabled={busy || !date || date > today} onClick={() => run(true)} className={`${btn} bg-emerald-900 border-emerald-900 text-white`}>{busy ? 'กำลังบันทึก…' : 'ยืนยัน'}</button>
       <button type="button" disabled={busy} onClick={() => setOpen(false)} className={`${btn} bg-white border-stone-300 text-stone-700`}>ไม่ใช่</button>
@@ -52,7 +53,10 @@ function PaidButton({ meterId, year, month, bill, onChanged, inRow = false }) {
 }
 
 // isOwner → มีปุ่มเช็กบิลจากเมลทันที (อ่านกล่องเมลของเจ้าของ ผู้จัดการจึงไม่เห็นปุ่ม)
-function UtilityBillsCard({ isOwner = false, onOpenAll }) {
+// onSummary → ส่งจำนวน/ยอด เลยกำหนด·รอเช็ก·ใกล้ครบ ให้หน้าภาพรวมเอาไปขึ้น "เรื่องที่ต้องทำ"
+function UtilityBillsCard({ isOwner = false, onOpenAll, onSummary }) {
+  const isMobile = useIsMobile();
+  const [siteOpen, setSiteOpen] = useState({}); // มือถือ: พับ/กางทีละที่ · ยังไม่ได้กด = กางเฉพาะที่มีบิลเลยกำหนด
   const [data, setData] = useState(undefined); // undefined = กำลังโหลด · null = อ่านไม่ได้
   const [justPaid, setJustPaid] = useState(() => new Set());
   const [paidCache, setPaidCache] = useState({}); // บิลเดือนเก่าที่เพิ่งกดจ่าย จะไม่อยู่ในผลโหลดรอบใหม่ → เก็บไว้ให้ยกเลิกได้
@@ -76,6 +80,10 @@ function UtilityBillsCard({ isOwner = false, onOpenAll }) {
     return groupBills(data.meters, [...data.bills, ...extra], { today, justPaid });
   }, [data, paidCache, justPaid, today]);
 
+  const summary = view && data.meters.length ? view.counts : null;
+  const summaryKey = summary ? JSON.stringify(summary) : '';
+  useEffect(() => { onSummary?.(summary); }, [summaryKey]);
+
   if (!view || !data.meters.length) return null; // ไม่มีมิเตอร์ที่ดูแล หรือยังไม่เปิดใช้ → ไม่โชว์การ์ด
   const changed = (bill) => (key, paid, date) => {
     setJustPaid((s) => { const n = new Set(s); if (paid) n.add(key); else n.delete(key); return n; });
@@ -83,10 +91,13 @@ function UtilityBillsCard({ isOwner = false, onOpenAll }) {
     setReload((n) => n + 1);
   };
   const { counts } = view;
+  const isOpen = (s) => !isMobile || (siteOpen[s.site] ?? s.rank === 0);
+  // บรรทัดสรุปใต้ชื่อที่ (มือถือ): บอกจำนวนบิล + เรื่องด่วนสุด ให้รู้โดยไม่ต้องกาง
+  const siteLine = (s) => { const over = s.rows.filter((r) => r.state.code === 'over').length; return over ? `เลยกำหนด ${over} จาก ${s.rows.length} ใบ` : `${s.rows.length} ใบ · ${s.rows[0]?.state.text || ''}`; };
   const tiles = [['เลยกำหนด', counts.over, 'text-rose-700'], ['รอเช็กสถานะ', counts.check, 'text-violet-700'], ['ครบใน 7 วัน', counts.soon, 'text-orange-700']];
   return (
     <section className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-stone-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="px-4 md:px-5 py-3 border-b border-stone-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div>
           <h2 className="font-semibold flex items-center gap-2 text-stone-800"><Receipt className="w-5 h-5" />บิลน้ำไฟที่ยังไม่จ่าย</h2>
           {isOwner && lastCheckText(check) && <p className="text-xs text-stone-500 mt-0.5">{lastCheckText(check)}</p>}
@@ -94,24 +105,36 @@ function UtilityBillsCard({ isOwner = false, onOpenAll }) {
         {isOwner && check.state ? <CheckButton check={check} /> : <span className="text-sm text-stone-500 whitespace-nowrap">{view.sites.length + view.clear.length} แห่ง</span>}
       </div>
       {isOwner && <CheckResult result={check.result} />}
-      <div className="grid grid-cols-3 divide-x divide-stone-100">
+      {/* มือถือไม่โชว์: ตัวเลขชุดเดียวกันอยู่ในกล่อง "เรื่องที่ต้องทำ" ด้านบนแล้ว */}
+      <div className="hidden md:grid grid-cols-3 divide-x divide-stone-100">
         {tiles.map(([label, c, cls]) => (
           <div key={label} className="px-3 md:px-5 py-3">
             <div className="text-xs text-stone-500">{label}</div>
-            <div className={`text-xl md:text-2xl font-bold ${c.n ? cls : 'text-stone-400'}`}>{c.n} ใบ</div>
+            <div className={`text-xl md:text-2xl font-bold whitespace-nowrap ${c.n ? cls : 'text-stone-400'}`}>{c.n} ใบ</div>
             <div className="text-xs text-stone-500 tabular-nums">{fmtMoney(c.total)} บาท</div>
           </div>
         ))}
       </div>
       {view.sites.length > 0 ? (
-        <div className="px-4 pt-4 border-t border-stone-100 md:columns-2 gap-4">
+        <div className="px-3 md:px-4 pt-3 md:pt-4 border-t border-stone-100 md:columns-2 gap-4">
           {view.sites.map((s) => (
-            <div key={s.site} className="break-inside-avoid mb-4 rounded-xl border border-stone-200 overflow-hidden">
-              <div className={`px-4 py-2.5 flex items-center justify-between gap-2 ${HEAD[s.rank] || HEAD[3]}`}>
-                <h3 className="font-semibold text-stone-800 min-w-0">{s.site}</h3>
-                <span className="font-bold tabular-nums whitespace-nowrap">{s.unpaid ? fmtMoney(s.total) : 'จ่ายครบ'}</span>
-              </div>
-              {s.rows.map(({ bill, meter, state }) => {
+            <div key={s.site} className="break-inside-avoid mb-3 md:mb-4 rounded-xl border border-stone-200 overflow-hidden">
+              {isMobile ? (
+                <button type="button" aria-expanded={isOpen(s)} onClick={() => setSiteOpen((o) => ({ ...o, [s.site]: !isOpen(s) }))} className={`w-full min-h-[56px] px-4 py-2 flex items-center gap-3 text-left ${HEAD[s.rank] || HEAD[3]}`}>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-semibold text-stone-800">{s.site}</span>
+                    <span className="block text-sm text-stone-600">{siteLine(s)}</span>
+                  </span>
+                  <span className="font-bold tabular-nums whitespace-nowrap text-stone-800">{s.unpaid ? fmtMoney(s.total) : 'จ่ายครบ'}</span>
+                  <ChevronDown className={`w-5 h-5 shrink-0 text-stone-600 transition-transform ${isOpen(s) ? 'rotate-180' : ''}`} />
+                </button>
+              ) : (
+                <div className={`px-4 py-2.5 flex items-center justify-between gap-2 ${HEAD[s.rank] || HEAD[3]}`}>
+                  <h3 className="font-semibold text-stone-800 min-w-0">{s.site}</h3>
+                  <span className="font-bold tabular-nums whitespace-nowrap">{s.unpaid ? fmtMoney(s.total) : 'จ่ายครบ'}</span>
+                </div>
+              )}
+              {isOpen(s) && s.rows.map(({ bill, meter, state }) => {
                 const Icon = meter.kind === 'water' ? Droplets : Zap;
                 return (
                   <div key={billKey(bill)} className="px-4 py-3 border-t border-stone-100">

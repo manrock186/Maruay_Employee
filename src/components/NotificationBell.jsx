@@ -63,22 +63,22 @@ function NotificationBell({ notifications, notiReads, userId, canManagePayroll, 
   };
 
   return (
-    <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} className={`relative p-2 rounded-lg transition-colors ${variant === 'light' ? 'hover:bg-stone-100 text-stone-600' : 'hover:bg-emerald-900 text-emerald-100/90'}`} title="การแจ้งเตือน">
+    <div className="relative shrink-0" ref={ref}>
+      <button onClick={() => setOpen((o) => !o)} className={`relative w-11 h-11 flex items-center justify-center rounded-lg transition-colors ${variant === 'light' ? 'hover:bg-stone-100 text-stone-700' : 'hover:bg-emerald-900 text-emerald-100/90'}`} title="การแจ้งเตือน" aria-label={unreadCount > 0 ? `การแจ้งเตือน ยังไม่อ่าน ${unreadCount} เรื่อง` : 'การแจ้งเตือน'} aria-expanded={open}>
         {unreadCount > 0 ? <BellRing className="w-5 h-5" /> : <Bell className="w-5 h-5" />}
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">{unreadCount > 99 ? '99+' : unreadCount}</span>
+          <span className="absolute top-0 right-0 min-w-[20px] h-5 px-1 bg-red-600 text-white text-2xs font-bold rounded-full flex items-center justify-center">{unreadCount > 99 ? '99+' : unreadCount}</span>
         )}
       </button>
       {open && (
-        <div className={`absolute ${variant === 'light' ? 'right-0' : 'left-0'} top-full mt-2 w-[340px] max-w-[90vw] bg-white rounded-xl shadow-2xl border border-stone-200 z-[70] overflow-hidden`}>
+        <div className={`absolute ${variant === 'light' ? 'right-0' : 'left-0'} top-full mt-2 w-[360px] max-w-[calc(100vw-1.5rem)] bg-white rounded-xl shadow-2xl border border-stone-200 z-[70] overflow-hidden`}>
           <div className="px-4 py-3 border-b border-stone-200 flex items-center justify-between bg-stone-50">
             <div className="font-semibold text-stone-800 text-sm">การแจ้งเตือน {unreadCount > 0 && <span className="text-red-500">({unreadCount})</span>}</div>
             {unreadCount > 0 && (
-              <button onClick={() => ops.notification.markAllRead(unread.map((n) => n.id), userId)} className="flex items-center gap-1 text-xs text-emerald-700 hover:text-emerald-900 font-medium"><CheckCheck className="w-3.5 h-3.5" />อ่านทั้งหมด</button>
+              <button onClick={() => ops.notification.markAllRead(unread.map((n) => n.id), userId)} className="min-h-[36px] flex items-center gap-1 text-sm text-emerald-700 hover:text-emerald-900 font-medium"><CheckCheck className="w-3.5 h-3.5" />อ่านทั้งหมด</button>
             )}
           </div>
-          <div className="max-h-[420px] overflow-auto">
+          <div className="max-h-[min(65vh,520px)] overflow-auto">
             {sorted.length === 0 ? (
               <div className="px-4 py-10 text-center text-stone-400 text-sm"><Bell className="w-8 h-8 mx-auto mb-2 opacity-40" />ไม่มีการแจ้งเตือน</div>
             ) : (
@@ -91,11 +91,11 @@ function NotificationBell({ notifications, notiReads, userId, canManagePayroll, 
                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${meta.color}`}><Icon className="w-4 h-4" /></div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className={`text-sm truncate ${isUnread ? 'font-semibold text-stone-800' : 'font-medium text-stone-600'}`}>{n.title}</span>
+                        <span className={`text-sm ${isUnread ? 'font-semibold text-stone-800' : 'font-medium text-stone-600'}`}>{n.title}</span>
                         {isUnread && <span className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0" />}
                       </div>
                       {n.body && <div className="text-xs text-stone-500 mt-0.5 break-words">{n.body}</div>}
-                      <div className="text-[11px] text-stone-400 mt-1">{timeAgo(n.createdAt)}</div>
+                      <div className="text-2xs text-stone-400 mt-1">{timeAgo(n.createdAt)}</div>
                     </div>
                   </button>
                 );

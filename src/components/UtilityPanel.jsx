@@ -13,11 +13,11 @@ function UtilityPanel({ config, result, forms, usedSources = {}, period, onSaveC
   const [editing, setEditing] = useState(false);
   const usedOf = (x) => (x.has ? usedSources[`${x.srcKey}@${periodKey(x.period)}`] : null);
   const tag = (x) => {
-    if (!x.has) return <span className="text-[10px] px-1 rounded bg-stone-100 text-stone-500">ยังไม่มียอด</span>;
-    if (x.fallback) return <span className="text-[10px] px-1 rounded bg-amber-100 text-amber-800 font-medium" title={`บิล ${periodLabel(period)} ยังไม่มา — ใช้ยอด ${periodLabel(x.period)} แทน`}>แทนด้วย {periodLabel(x.period)}{x.status !== 'submitted' ? ' ร่าง' : ''}</span>;
+    if (!x.has) return <span className="text-2xs px-1 rounded bg-stone-100 text-stone-500">ยังไม่มียอด</span>;
+    if (x.fallback) return <span className="text-2xs px-1 rounded bg-amber-100 text-amber-800 font-medium" title={`บิล ${periodLabel(period)} ยังไม่มา — ใช้ยอด ${periodLabel(x.period)} แทน`}>แทนด้วย {periodLabel(x.period)}{x.status !== 'submitted' ? ' ร่าง' : ''}</span>;
     const other = x.period.year !== period.year || x.period.month !== period.month;
     const draft = x.status !== 'submitted';
-    return (other || draft) ? <span className={`text-[10px] px-1 rounded ${draft ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>{periodLabel(x.period)}{draft ? ' ร่าง' : ''}</span> : null;
+    return (other || draft) ? <span className={`text-2xs px-1 rounded ${draft ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>{periodLabel(x.period)}{draft ? ' ร่าง' : ''}</span> : null;
   };
   const Row = ({ x, income }) => {
     const used = usedOf(x);
@@ -25,9 +25,9 @@ function UtilityPanel({ config, result, forms, usedSources = {}, period, onSaveC
       <div className={`flex items-center gap-2 text-xs py-1 border-b border-stone-100 last:border-0 ${used ? 'bg-rose-50 -mx-2 px-2 rounded' : x.fallback ? 'bg-amber-50 -mx-2 px-2 rounded' : ''}`} title={used ? `ยอดนี้เคยใช้คิดคอมงวด ${used.map(periodLabel).join(', ')} แล้ว` : ''}>
         {x.group && !income && <span className={`shrink-0 w-1.5 h-4 rounded-full ${groupTone(x.group).dot}`} />}
         <span className="flex-1 min-w-0 truncate text-stone-700">{x.label}{x.sub && <span className="text-stone-400"> · {x.sub}</span>}</span>
-        {used && <span className="text-[10px] px-1 rounded bg-rose-100 text-rose-800 flex items-center gap-0.5"><AlertTriangle className="w-3 h-3" />ใช้แล้ว {used.map(periodLabel).join(', ')}</span>}
+        {used && <span className="text-2xs px-1 rounded bg-rose-100 text-rose-800 flex items-center gap-0.5"><AlertTriangle className="w-3 h-3" />ใช้แล้ว {used.map(periodLabel).join(', ')}</span>}
         {tag(x)}
-        {income && x.divisor !== 1 && <span className="text-[10px] text-stone-500 tabular-nums">{fmtMoney(x.raw)} ÷ {x.divisor}</span>}
+        {income && x.divisor !== 1 && <span className="text-2xs text-stone-500 tabular-nums">{fmtMoney(x.raw)} ÷ {x.divisor}</span>}
         <span className={`w-24 text-right tabular-nums font-medium ${x.has ? 'text-stone-800' : 'text-stone-300'}`}>{fmtMoney(x.value)}</span>
       </div>
     );
@@ -113,7 +113,7 @@ function UtilitySettingsModal({ config, forms, onClose, onSave }) {
     <div className="space-y-3">
       {byForm.map((g) => (
         <div key={g.name}>
-          <div className="text-[11px] font-semibold text-stone-500 mb-1">{g.name}</div>
+          <div className="text-2xs font-semibold text-stone-500 mb-1">{g.name}</div>
           <div className="space-y-0.5">
             {g.items.map((c) => {
               const on = kind === 'exp' ? exp.has(c.ref) : inc.has(c.ref);

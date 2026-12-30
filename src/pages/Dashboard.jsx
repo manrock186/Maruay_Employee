@@ -1,17 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Users, ChevronRight, AlertTriangle, CheckCircle2, CalendarClock, ClipboardCheck, ClipboardX, Wallet, UserPlus, UserMinus, Hourglass, CreditCard, BookOpen, Shield, Bell, Clock, Send } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Users, ChevronRight, AlertTriangle, CheckCircle2, CalendarClock, ClipboardCheck, ClipboardX, Wallet, UserPlus, UserMinus, Hourglass, CreditCard, BookOpen, Shield, Bell, Clock, Send, Receipt } from 'lucide-react';
 import { dispName, isActive } from '../lib/format.js';
-import { MONTH_NAMES } from '../lib/payroll.js';
+import { MONTH_NAMES, fmtMoney } from '../lib/payroll.js';
 import { docOfAlert, docName } from '../lib/employeeDocs.js';
 import { isProbationPeriod } from '../lib/probation.js';
 import { formDuePeriod, formDueDate, isSubmitted, clampDueDay, LAST_DAY } from '../lib/dataForms.js';
 import { isVisibleNoti, NOTI_META } from '../components/NotificationBell.jsx';
-import { PageHeader } from '../ui/index.jsx';
+import { PageHeader, FoldCard } from '../ui/index.jsx';
 import { UtilityBillsCard } from '../components/UtilityBills.jsx';
 import { SsoDashboardCard } from '../components/SsoDashboardCard.jsx';
 
 // ============ หน้าภาพรวม ============
-// เรียงตามสิ่งที่ต้องทำ: วันทำเงินเดือน → ข้อมูลจากผู้จัดการ → สถานะเงินเดือนแต่ละธุรกิจ → เรื่องที่ต้องดู (แจ้งเตือน) → ตัวเลขพนักงาน
+// กล่องแรก = "เรื่องที่ต้องทำ" รวมจากทุกส่วน เรียงด่วนก่อน กดแล้วไปทำได้เลย (เปิดแอปมาไม่ต้องเลื่อนหา)
+// ถัดลงไปเป็นรายละเอียดของแต่ละเรื่อง: บิลน้ำไฟ → ข้อมูลจากผู้จัดการ / เงินเดือนแต่ละธุรกิจ → ประกันสังคม → แจ้งเตือน → ตัวเลขพนักงาน
 
 const DOC_TYPES = {
   permit_expiry:   { label: 'ใบอนุญาตทำงาน', icon: CreditCard, field: 'workPermitExpiry' },
@@ -32,16 +33,22 @@ const thDate = (d, opts = { day: 'numeric', month: 'short' }) => d.toLocaleDateS
 const dueInText = (late) => (late > 0 ? `เลยกำหนดมา ${late} วัน` : late === 0 ? 'ต้องส่งภายในวันนี้' : late === -1 ? 'ต้องส่งภายในพรุ่งนี้' : `ต้องส่งภายใน ${-late} วัน`);
 const inThisMonth = (iso, y, m) => { if (!iso) return false; const d = new Date(iso); return d.getFullYear() === y && d.getMonth() + 1 === m; };
 
-function Card({ title, icon: Icon, right, children, tone = 'stone' }) {
-  const head = { stone: 'text-stone-800', rose: 'text-rose-800', emerald: 'text-emerald-800' }[tone];
+// แถวเรื่องที่ต้องทำ: ทั้งแถวกดได้ · ความด่วนบอกด้วยไอคอนสี + คำ (ไม่พึ่งสีอย่างเดียว)
+const TODO_TONE = {
+  now:  { icon: 'bg-rose-700 text-white', tag: 'text-rose-700', word: 'ด่วน' },
+  soon: { icon: 'bg-amber-100 text-amber-900', tag: 'text-amber-800', word: 'เร็วๆ นี้' },
+};
+function TodoRow({ tone, icon: Icon, title, detail, onClick }) {
+  const t = TODO_TONE[tone];
   return (
-    <section className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between gap-2">
-        <h2 className={`font-semibold flex items-center gap-2 ${head}`}>{Icon && <Icon className="w-5 h-5" />}{title}</h2>
-        {right}
-      </div>
-      {children}
-    </section>
+    <button onClick={onClick} className="w-full min-h-[64px] flex items-center gap-3 px-4 md:px-5 py-3 text-left hover:bg-stone-50">
+      <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${t.icon}`}><Icon className="w-5 h-5" /></span>
+      <span className="flex-1 min-w-0">
+        <span className="block font-semibold text-stone-800 leading-snug">{title}</span>
+        <span className="block text-sm text-stone-600"><b className={`font-semibold ${t.tag}`}>{t.word}</b> · {detail}</span>
+      </span>
+      <ChevronRight className="w-5 h-5 text-stone-400 shrink-0" />
+    </button>
   );
 }
 
@@ -154,55 +161,51 @@ function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs
   const formsReady = !formRows.length || (!!subs && formsDone === formRows.length);
   const payReady = !canPay || (!!payRows && (!payTotal || payDone === payTotal));
   const allReady = formsReady && payReady;
-  // ยังไกลวันทำเงินเดือน = สีปกติ · เหลือ ≤ 7 วันแต่ยังไม่พร้อม = เหลือง · ≤ 1 วัน = แดง · พร้อมแล้ว = เขียว
-  const bannerTone = allReady ? 'emerald' : daysToPayday <= 1 ? 'rose' : daysToPayday <= 7 ? 'amber' : 'slate';
-  const bannerCls = { emerald: 'from-emerald-700 to-emerald-900', slate: 'from-emerald-900 to-stone-900', amber: 'from-amber-500 to-amber-600', rose: 'from-rose-600 to-rose-700' }[bannerTone];
   const paydayText = daysToPayday === 0 ? 'วันนี้' : daysToPayday === 1 ? 'พรุ่งนี้' : `อีก ${daysToPayday} วัน`;
 
+  // ---- เรื่องที่ต้องทำ: รวมจากทุกส่วน เรียงด่วนก่อน ----
+  const [billSum, setBillSum] = useState(null); // สรุปจากการ์ดบิลน้ำไฟ { over, check, soon } (null = ไม่มีมิเตอร์/ยังโหลดไม่เสร็จ)
+  const [fold, setFold] = useState({}); // มือถือ: การ์ดไหนกางอยู่
+  const foldProps = (k) => ({ open: !!fold[k], onToggle: () => setFold((f) => ({ ...f, [k]: !f[k] })) });
+  const [allDocs, setAllDocs] = useState(false);
+  const docsRef = useRef(null);
+  const todos = [];
+  // ฟอร์มของตัวเอง (ไม่ใช่เจ้าของ) มีกล่องใหญ่ของมันอยู่ด้านบนแล้ว ไม่ต้องซ้ำ
+  if (isOwner && subs) formRows.forEach((r) => {
+    if (r.state === 'done') return;
+    const period = `งวด ${MONTH_NAMES[r.period.month - 1]}`;
+    if (r.state === 'missing') todos.push({ key: r.form.id, tone: 'soon', icon: ClipboardCheck, title: `ข้อมูลยังขาด ${r.missing} ช่อง: ${r.form.name}`, detail: `${r.assignee} · ${period}`, onClick: () => setView('myforms') });
+    else todos.push({ key: r.form.id, tone: r.late >= -1 ? 'now' : 'soon', icon: ClipboardX, title: `ยังไม่ส่ง: ${r.form.name}`, detail: `${r.assignee} · ${dueInText(r.late)}`, onClick: () => setView('myforms') });
+  });
+  if (billSum) [['over', 'now', 'บิลเลยกำหนดจ่าย'], ['soon', 'soon', 'บิลครบกำหนดใน 7 วัน'], ['check', 'soon', 'บิลรอเช็กว่าจ่ายหรือยัง']].forEach(([k, tone, label]) => {
+    if (billSum[k].n) todos.push({ key: `bill-${k}`, tone, icon: Receipt, title: `${label} ${billSum[k].n} ใบ`, detail: `รวม ${fmtMoney(billSum[k].total)} บาท`, onClick: () => setView('bills') });
+  });
+  if (canPay && payTotal > payDone && daysToPayday <= 7) todos.push({ key: 'pay', tone: daysToPayday <= 1 ? 'now' : 'soon', icon: Wallet, title: `เงินเดือนยังไม่ปิดงวด ${payTotal - payDone} คน`, detail: `ทำเงินเดือน${paydayText}`, onClick: () => setView('payroll') });
+  const nearDocs = docs.filter((d) => d.days != null && d.days <= 30);
+  if (nearDocs.length) {
+    const [d] = nearDocs;
+    const one = nearDocs.length === 1;
+    todos.push({ key: 'docs', tone: d.days <= 7 ? 'now' : 'soon', icon: CreditCard, title: one ? `${d.meta.label}ของ${d.emp ? dispName(d.emp) : 'พนักงาน'}ใกล้หมดอายุ` : `เอกสารใกล้หมดอายุ ${nearDocs.length} รายการ`,
+      detail: `${one ? '' : `${d.emp ? dispName(d.emp) : d.meta.label} `}${d.days < 0 ? 'หมดอายุแล้ว' : `เหลือ ${d.days} วัน`}`, onClick: () => {
+        if (one) { onJump(d.n); return; }
+        setFold((f) => ({ ...f, noti: true }));
+        setTimeout(() => docsRef.current?.scrollIntoView({ block: 'start' }), 60); // รอการ์ดกางก่อน (มือถือ)
+      } });
+  }
+  todos.sort((a, b) => (a.tone === b.tone ? 0 : a.tone === 'now' ? -1 : 1));
+  const todoLoading = (isOwner && formRows.length > 0 && !subs) || (canPay && !payRows);
+
   const formStateUi = {
-    done:    { cls: 'bg-emerald-50 border-emerald-200', pill: 'bg-emerald-600 text-white', text: 'ส่งแล้ว', icon: CheckCircle2 },
-    missing: { cls: 'bg-amber-50 border-amber-200', pill: 'bg-amber-500 text-white', text: 'ส่งแล้ว แต่ยังขาดข้อมูล', icon: AlertTriangle },
-    draft:   { cls: 'bg-rose-50 border-rose-200', pill: 'bg-rose-600 text-white', text: 'ยังไม่กดส่ง (มีร่าง)', icon: ClipboardX },
-    none:    { cls: 'bg-rose-50 border-rose-200', pill: 'bg-rose-600 text-white', text: 'ยังไม่ส่ง', icon: ClipboardX },
+    done:    { cls: 'bg-emerald-50 border-emerald-200', pill: 'bg-emerald-700 text-white', text: 'ส่งแล้ว', icon: CheckCircle2 },
+    missing: { cls: 'bg-amber-50 border-amber-200', pill: 'bg-amber-500 text-amber-950', text: 'ส่งแล้ว แต่ยังขาดข้อมูล', icon: AlertTriangle },
+    draft:   { cls: 'bg-rose-50 border-rose-200', pill: 'bg-rose-700 text-white', text: 'ยังไม่กดส่ง (มีร่าง)', icon: ClipboardX },
+    none:    { cls: 'bg-rose-50 border-rose-200', pill: 'bg-rose-700 text-white', text: 'ยังไม่ส่ง', icon: ClipboardX },
   };
 
   return (
     <div className="h-full overflow-auto bg-stone-50/60">
       <PageHeader title={`สวัสดี, ${profile.name || 'ผู้ใช้'}`} subtitle={thDate(now, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} />
-      <div className="p-4 md:p-6 max-w-6xl space-y-5">
-
-        {/* วันทำเงินเดือน + ความพร้อม */}
-        {canPay && (
-          <section className={`rounded-2xl bg-gradient-to-br ${bannerCls} text-white p-5 md:p-6 shadow-sm`}>
-            <div className="flex flex-wrap items-center gap-5 justify-between">
-              <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><CalendarClock className="w-7 h-7" /></div>
-                <div>
-                  <div className="text-sm opacity-90">วันทำเงินเดือน งวด {MONTH_NAMES[curM - 1]} {curY + 543}</div>
-                  <div className="text-3xl font-bold leading-tight">{paydayText}</div>
-                  <div className="text-sm opacity-90">{thDate(payday, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-                </div>
-              </div>
-              <div className="flex gap-3 w-full sm:w-auto">
-                {formRows.length > 0 && (
-                  <button onClick={() => setView('myforms')} className="flex-1 text-left rounded-xl bg-white/15 hover:bg-white/25 px-4 py-3 min-w-[135px]">
-                    <div className="text-xs opacity-90 flex items-center gap-1"><ClipboardCheck className="w-3.5 h-3.5" />ข้อมูลจากผู้จัดการ</div>
-                    <div className="text-2xl font-bold">{subs ? `${formsDone}/${formRows.length}` : '…'} <span className="text-sm font-normal">ส่งแล้ว</span></div>
-                  </button>
-                )}
-                {canPay && payTotal > 0 && (
-                  <button onClick={() => setView('payroll')} className="flex-1 text-left rounded-xl bg-white/15 hover:bg-white/25 px-4 py-3 min-w-[135px]">
-                    <div className="text-xs opacity-90 flex items-center gap-1"><Wallet className="w-3.5 h-3.5" />เงินเดือนปิดงวด</div>
-                    <div className="text-2xl font-bold">{payDone}/{payTotal} <span className="text-sm font-normal">คน</span></div>
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="mt-4 text-sm font-medium flex items-center gap-2">
-              {allReady ? <><CheckCircle2 className="w-4 h-4" />{payTotal && payDone === payTotal ? 'ปิดงวดเงินเดือนครบแล้ว' : 'ข้อมูลพร้อมทำเงินเดือนแล้ว'}</> : (!subs && formRows.length) || (canPay && !payRows) ? <>กำลังโหลดสถานะ…</> : <><AlertTriangle className="w-4 h-4" />{!formsReady ? `รอข้อมูลจากผู้จัดการอีก ${formRows.length - formsDone} ฟอร์ม` : `เงินเดือนยังไม่ปิดงวดอีก ${payTotal - payDone} คน`}</>}
-            </div>
-          </section>
-        )}
+      <div className="p-3 md:p-6 max-w-6xl space-y-4 md:space-y-5">
 
         {/* ผู้กรอกฟอร์ม (ไม่ใช่เจ้าของ): คำเตือนฟอร์มของตัวเอง */}
         {!isOwner && formRows.length > 0 && subs && (
@@ -219,21 +222,15 @@ function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs
                   <ChevronRight className="w-5 h-5 shrink-0 opacity-60" />
                 </button>
               );
-              const tone = r.late >= -1 ? 'bg-rose-600' : r.late >= -7 ? 'bg-amber-500' : 'bg-sky-700';
+              const tone = r.late >= -1 ? 'bg-rose-700 text-white' : r.late >= -7 ? 'bg-amber-500 text-amber-950' : 'bg-sky-800 text-white';
               return (
-                <section key={r.form.id} className={`rounded-2xl text-white p-5 md:p-6 shadow-sm ${tone}`}>
-                  <div className="flex items-start gap-4 flex-wrap">
-                    <div className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><ClipboardX className="w-6 h-6" /></div>
-                    <div className="flex-1 min-w-[200px]">
-                      <div className="text-sm opacity-90">{r.state === 'draft' ? 'บันทึกร่างไว้แล้ว แต่ยังไม่กดส่ง' : 'ยังไม่ได้กรอกข้อมูลที่ต้องส่ง'}</div>
-                      <div className="text-xl font-bold leading-snug">{r.form.name}</div>
-                      <div className="text-sm opacity-90">งวด {MONTH_NAMES[r.period.month - 1]} {r.period.year + 543}</div>
-                      <div className="mt-2 text-2xl font-bold">{dueInText(r.late)}</div>
-                      <div className="text-sm opacity-90">กำหนดส่ง {thDate(r.due, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-                    </div>
-                  </div>
-                  <button onClick={() => setView('myforms')} className="mt-5 w-full flex items-center justify-center gap-3 px-6 py-4 md:py-5 rounded-2xl bg-white text-stone-900 text-xl md:text-2xl font-bold shadow-lg ring-4 ring-white/40 hover:bg-amber-50 active:scale-[0.99] transition">
-                    <Send className="w-6 h-6 md:w-7 md:h-7" />กรอกข้อมูลตอนนี้<ChevronRight className="w-6 h-6 md:w-7 md:h-7" />
+                <section key={r.form.id} className={`rounded-2xl p-4 md:p-6 ${tone}`}>
+                  <div className="text-sm">{r.state === 'draft' ? 'บันทึกร่างไว้แล้ว แต่ยังไม่กดส่ง' : 'ยังไม่ได้กรอกข้อมูลที่ต้องส่ง'}</div>
+                  <h2 className="text-xl font-bold leading-snug">{r.form.name}</h2>
+                  <div className="mt-1 text-2xl font-bold leading-snug">{dueInText(r.late)}</div>
+                  <div className="text-sm">งวด {MONTH_NAMES[r.period.month - 1]} {r.period.year + 543} · กำหนดส่ง {thDate(r.due, { weekday: 'short', day: 'numeric', month: 'short' })}</div>
+                  <button onClick={() => setView('myforms')} className="mt-4 w-full min-h-[60px] flex items-center justify-center gap-3 px-6 rounded-xl bg-white text-stone-900 text-xl font-bold hover:bg-amber-50">
+                    <Send className="w-6 h-6" />กรอกข้อมูลตอนนี้
                   </button>
                 </section>
               );
@@ -241,14 +238,48 @@ function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs
           </div>
         )}
 
+        {/* เรื่องที่ต้องทำ (เจ้าของมีแถบวันทำเงินเดือนด้านบน) */}
+        {(isOwner || todos.length > 0) && (
+          <section aria-label="เรื่องที่ต้องทำ" className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+            {canPay && (
+              <div className="bg-emerald-950 text-white px-4 md:px-5 py-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <div className="flex items-center gap-3">
+                  <CalendarClock className="w-7 h-7 text-amber-400 shrink-0" />
+                  <div>
+                    <div className="text-sm text-emerald-100">ทำเงินเดือน {MONTH_NAMES[curM - 1]}</div>
+                    <div className="text-2xl font-bold leading-tight">{paydayText} <span className="text-sm font-normal text-emerald-100 whitespace-nowrap">{thDate(payday, { weekday: 'short', day: 'numeric', month: 'short' })}</span></div>
+                  </div>
+                </div>
+                <div className="flex gap-2 w-full sm:w-auto">
+                  {formRows.length > 0 && (
+                    <button onClick={() => setView('myforms')} className="flex-1 min-h-[48px] rounded-xl bg-emerald-900 hover:bg-emerald-800 px-3 py-1.5 text-left text-sm whitespace-nowrap">
+                      ข้อมูลส่งแล้ว <b className="text-lg">{subs ? `${formsDone}/${formRows.length}` : '…'}</b>
+                    </button>
+                  )}
+                  {payTotal > 0 && (
+                    <button onClick={() => setView('payroll')} className="flex-1 min-h-[48px] rounded-xl bg-emerald-900 hover:bg-emerald-800 px-3 py-1.5 text-left text-sm whitespace-nowrap">
+                      ปิดงวดแล้ว <b className="text-lg">{payDone}/{payTotal}</b> คน
+                    </button>
+                  )}
+                </div>
+                {allReady && <div className="w-full text-sm font-medium flex items-center gap-2"><CheckCircle2 className="w-5 h-5 text-emerald-300" />{payTotal && payDone === payTotal ? 'ปิดงวดเงินเดือนครบแล้ว' : 'ข้อมูลพร้อมทำเงินเดือนแล้ว'}</div>}
+              </div>
+            )}
+            <h2 className="px-4 md:px-5 pt-3.5 pb-1.5 text-lg font-bold text-stone-800">เรื่องที่ต้องทำ{todos.length > 0 && ` ${todos.length} เรื่อง`}</h2>
+            {todos.length > 0
+              ? <div className="divide-y divide-stone-100 pb-1">{todos.map(({ key, ...t }) => <TodoRow key={key} {...t} />)}</div>
+              : <div className="px-4 md:px-5 pb-4 text-sm text-stone-600 flex items-center gap-2">{todoLoading ? 'กำลังโหลด…' : <><CheckCircle2 className="w-5 h-5 text-emerald-700" />ไม่มีเรื่องค้าง</>}</div>}
+          </section>
+        )}
+
         {/* บิลน้ำไฟที่ยังไม่จ่าย แยกธุรกิจ — เจ้าของเห็นทั้งหมด · คนอื่นเห็นตามธุรกิจ/ฟอร์มที่ดูแล (RLS) ไม่มีมิเตอร์ = ไม่โชว์ */}
-        {(isOwner || isBM || forms.length > 0) && <UtilityBillsCard isOwner={isOwner} onOpenAll={() => setView('bills')} />}
+        {(isOwner || isBM || forms.length > 0) && <UtilityBillsCard isOwner={isOwner} onSummary={setBillSum} onOpenAll={() => setView('bills')} />}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* ข้อมูลจากผู้จัดการ (เจ้าของเห็นทุกฟอร์ม) */}
           {isOwner && formRows.length > 0 && (
-            <Card title="การส่งข้อมูลประจำเดือน" icon={ClipboardCheck} right={<button onClick={() => setView(isOwner ? 'dataforms' : 'myforms')} className="text-sm text-emerald-700 hover:text-emerald-900 flex items-center gap-0.5">จัดการ <ChevronRight className="w-4 h-4" /></button>}>
-              <div className="p-4 space-y-3">
+            <FoldCard {...foldProps('forms')} title="การส่งข้อมูลประจำเดือน" icon={ClipboardCheck} summary={subs ? (formsReady ? 'ส่งครบแล้ว' : `ส่งแล้ว ${formsDone} จาก ${formRows.length} ฟอร์ม`) : 'กำลังโหลด…'} right={<button onClick={() => setView(isOwner ? 'dataforms' : 'myforms')} className="text-sm text-emerald-700 hover:text-emerald-900 flex items-center gap-0.5">จัดการ <ChevronRight className="w-4 h-4" /></button>}>
+              <div className="p-3 md:p-4 space-y-3">
                 {!subs && <div className="text-sm text-stone-400 px-1 py-4">กำลังโหลด…</div>}
                 {subs && formRows.map((r) => {
                   const ui = formStateUi[r.state];
@@ -256,7 +287,7 @@ function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs
                   const sent = r.state === 'done' || r.state === 'missing';
                   const lastDay = clampDueDay(r.form.dueDay) >= LAST_DAY;
                   return (
-                    <button key={r.form.id} onClick={() => setView('myforms')} className={`w-full text-left rounded-xl border p-4 hover:shadow-sm transition-shadow ${ui.cls}`}>
+                    <button key={r.form.id} onClick={() => setView('myforms')} className={`w-full text-left rounded-xl border p-3 md:p-4 ${ui.cls}`}>
                       <div className="flex items-start gap-3">
                         <Icon className={`w-6 h-6 shrink-0 mt-0.5 ${sent && r.state === 'done' ? 'text-emerald-600' : r.state === 'missing' ? 'text-amber-600' : 'text-rose-600'}`} />
                         <div className="flex-1 min-w-0">
@@ -274,19 +305,19 @@ function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs
                   );
                 })}
               </div>
-            </Card>
+            </FoldCard>
           )}
 
           {/* เงินเดือนงวดนี้ แยกธุรกิจ */}
           {canPay && payBiz.length > 0 && (
-            <Card title={`เงินเดือน ${MONTH_NAMES[curM - 1]} แยกธุรกิจ`} icon={Wallet}>
+            <FoldCard {...foldProps('pay')} title={`เงินเดือน ${MONTH_NAMES[curM - 1]} แยกธุรกิจ`} icon={Wallet} summary={payDone === payTotal ? 'ปิดงวดครบแล้ว' : `ปิดงวดแล้ว ${payDone} จาก ${payTotal} คน`}>
               <div className="divide-y divide-stone-100">
                 {payBiz.map((x) => {
                   const pctDone = x.total ? (x.done / x.total) * 100 : 0;
                   const pctDraft = x.total ? (x.draft / x.total) * 100 : 0;
                   const complete = x.done === x.total;
                   return (
-                    <button key={x.biz.id} onClick={() => { setActiveBusinessId(x.biz.id); setView('payroll'); }} className={`w-full text-left px-5 py-3.5 hover:bg-stone-50 ${x.biz.id === activeBusinessId ? 'bg-amber-50/50' : ''}`}>
+                    <button key={x.biz.id} onClick={() => { setActiveBusinessId(x.biz.id); setView('payroll'); }} className={`w-full text-left px-4 md:px-5 py-3.5 hover:bg-stone-50 ${x.biz.id === activeBusinessId ? 'bg-amber-50/50' : ''}`}>
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-medium text-stone-800 truncate">{x.biz.name}</span>
                         <span className={`text-sm font-semibold ${complete ? 'text-emerald-700' : 'text-stone-700'}`}>{complete ? 'ปิดงวดครบ ✓' : `ปิดงวด ${x.done}/${x.total}`}</span>
@@ -303,7 +334,7 @@ function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs
                   );
                 })}
               </div>
-            </Card>
+            </FoldCard>
           )}
         </div>
 
@@ -311,18 +342,18 @@ function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs
         {isOwner && <SsoDashboardCard businesses={businesses} employees={employees} setView={setView} />}
 
         {/* เรื่องที่ต้องดู */}
-        <Card title={`เรื่องที่ต้องดู${notis.length ? ` (${notis.length})` : ''}`} icon={Bell}>
+        <FoldCard {...foldProps('noti')} title={`แจ้งเตือน${notis.length ? ` ${notis.length} เรื่อง` : ''}`} icon={Bell} summary={notis.length ? [docs.length && `เอกสาร ${docs.length}`, payNotis.length && `เงินเดือน ${payNotis.length}`, staffNotis.length && `อัตรากำลัง ${staffNotis.length}`, otherNotis.length && `อื่นๆ ${otherNotis.length}`].filter(Boolean).join(' · ') : 'ไม่มีเรื่องค้าง'}>
           {!notis.length && <div className="px-5 py-8 text-center text-sm text-stone-500"><CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-emerald-500" />ไม่มีเรื่องค้าง</div>}
           {docs.length > 0 && (
-            <div className="px-5 py-4">
+            <div ref={docsRef} className="px-4 md:px-5 py-4 scroll-mt-4">
               <h3 className="text-sm font-semibold text-stone-700 mb-2">เอกสารพนักงานใกล้หมดอายุ ({docs.length}){urgentDocs > 0 && <span className="ml-2 text-xs font-medium text-rose-700">ภายใน 30 วัน {urgentDocs} รายการ</span>}</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {docs.map(({ n, emp, meta, exp, days }) => {
+                {(allDocs ? docs : docs.slice(0, 4)).map(({ n, emp, meta, exp, days }) => {
                   const Icon = meta.icon;
                   const tone = days == null ? 'border-stone-200 bg-white' : days <= 30 ? 'border-rose-200 bg-rose-50' : days <= 60 ? 'border-amber-200 bg-amber-50' : 'border-stone-200 bg-white';
                   const dTone = days == null ? 'text-stone-500' : days <= 30 ? 'text-rose-700' : days <= 60 ? 'text-amber-700' : 'text-stone-600';
                   return (
-                    <button key={n.id} onClick={() => onJump(n)} className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-left hover:shadow-sm ${tone}`}>
+                    <button key={n.id} onClick={() => onJump(n)} className={`flex items-center gap-3 min-h-[56px] rounded-lg border px-3 py-2 text-left ${tone}`}>
                       <Icon className={`w-4 h-4 shrink-0 ${dTone}`} />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium text-stone-800 truncate">{emp ? dispName(emp) : n.body}</div>
@@ -333,10 +364,11 @@ function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs
                   );
                 })}
               </div>
+              {docs.length > 4 && <button onClick={() => setAllDocs((v) => !v)} className="mt-2 min-h-[44px] w-full sm:w-auto px-4 rounded-lg border border-stone-300 text-sm font-medium text-stone-800">{allDocs ? 'ย่อรายการ' : `ดูเอกสารทั้งหมด ${docs.length} รายการ`}</button>}
             </div>
           )}
           {[['เงินเดือน', payNotis], ['อัตรากำลัง', staffNotis], ['อื่น ๆ', otherNotis]].filter(([, list]) => list.length).map(([label, list]) => (
-            <div key={label} className="px-5 py-4 border-t border-stone-100">
+            <div key={label} className="px-4 md:px-5 py-3 border-t border-stone-100">
               <h3 className="text-sm font-semibold text-stone-700 mb-2">{label} ({list.length})</h3>
               <div className="space-y-1.5">
                 {list.map((n) => {
@@ -347,34 +379,34 @@ function Dashboard({ profile, userId, businesses, zones, employees, employeeDocs
                       <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${meta.color}`}><Icon className="w-4 h-4" /></span>
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium text-stone-800">{n.title}</div>
-                        <div className="text-xs text-stone-500 truncate">{n.body}</div>
+                        <div className="text-xs text-stone-500">{n.body}</div>
                       </div>
-                      <ChevronRight className="w-4 h-4 text-stone-300 shrink-0" />
+                      <ChevronRight className="w-5 h-5 text-stone-400 shrink-0" />
                     </button>
                   );
                 })}
               </div>
             </div>
           ))}
-        </Card>
+        </FoldCard>
 
         {/* ตัวเลขพนักงาน */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {[
-            { label: 'พนักงานทำงานอยู่', value: stats.active, icon: Users, cls: 'text-sky-700 bg-sky-50', hint: activeBusinessId ? businesses.find((b) => b.id === activeBusinessId)?.name : 'ทุกธุรกิจ' },
-            { label: 'อยู่ช่วงทดลองงาน', value: stats.probation.length, icon: Hourglass, cls: 'text-amber-700 bg-amber-50', hint: stats.probation.slice(0, 3).map(dispName).join(', ') },
-            { label: `เข้าใหม่ ${MONTH_NAMES[curM - 1]}`, value: stats.joined.length, icon: UserPlus, cls: 'text-emerald-700 bg-emerald-50', hint: stats.joined.slice(0, 3).map(dispName).join(', ') },
-            { label: `ลาออก ${MONTH_NAMES[curM - 1]}`, value: stats.resigned.length, icon: UserMinus, cls: 'text-rose-700 bg-rose-50', hint: stats.resigned.slice(0, 3).map(dispName).join(', ') },
+            { label: 'พนักงานทำงานอยู่', value: stats.active, icon: Users, cls: 'text-sky-700', hint: activeBusinessId ? businesses.find((b) => b.id === activeBusinessId)?.name : 'ทุกธุรกิจ' },
+            { label: 'อยู่ช่วงทดลองงาน', value: stats.probation.length, icon: Hourglass, cls: 'text-amber-700', hint: stats.probation.slice(0, 3).map(dispName).join(', ') },
+            { label: `เข้าใหม่ ${MONTH_NAMES[curM - 1]}`, value: stats.joined.length, icon: UserPlus, cls: 'text-emerald-700', hint: stats.joined.slice(0, 3).map(dispName).join(', ') },
+            { label: `ลาออก ${MONTH_NAMES[curM - 1]}`, value: stats.resigned.length, icon: UserMinus, cls: 'text-rose-700', hint: stats.resigned.slice(0, 3).map(dispName).join(', ') },
           ].map((s) => {
             const Icon = s.icon;
             return (
-              <button key={s.label} onClick={() => setView('employees')} className="bg-white rounded-xl border border-stone-200 p-4 text-left hover:shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-stone-500">{s.label}</span>
-                  <span className={`w-8 h-8 rounded-lg flex items-center justify-center ${s.cls}`}><Icon className="w-4 h-4" /></span>
+              <button key={s.label} onClick={() => setView('employees')} className="bg-white rounded-xl border border-stone-200 p-3 md:p-4 text-left hover:border-stone-400">
+                <div className="flex items-center gap-2">
+                  <Icon className={`w-5 h-5 shrink-0 ${s.cls}`} />
+                  <span className="text-2xl font-bold text-stone-800">{s.value} <span className="text-sm font-normal text-stone-600">คน</span></span>
                 </div>
-                <div className="text-2xl font-semibold text-stone-800 mt-1">{s.value}</div>
-                <div className="text-[11px] text-stone-400 truncate h-4">{s.hint || ''}</div>
+                <div className="text-sm text-stone-700 mt-0.5">{s.label}</div>
+                {s.hint && <div className="text-xs text-stone-500 truncate">{s.hint}</div>}
               </button>
             );
           })}

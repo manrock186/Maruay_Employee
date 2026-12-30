@@ -26,7 +26,7 @@ function PushToggle({ userId }) {
     } finally { setBusy(false); }
   };
   return (
-    <button onClick={toggle} disabled={busy || !ready} className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-emerald-100/80 hover:bg-emerald-900 hover:text-white transition-colors disabled:opacity-50">
+    <button onClick={toggle} disabled={busy || !ready} className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-emerald-50 hover:bg-emerald-900 hover:text-white transition-colors disabled:opacity-50">
       {enabled ? <BellRing className="w-4 h-4 text-amber-400" /> : <Bell className="w-4 h-4" />}
       <span className="flex-1 text-left">{busy ? 'กำลังตั้งค่า...' : enabled ? 'แจ้งเตือนเข้าเครื่อง: เปิด' : 'เปิดแจ้งเตือนเข้าเครื่อง'}</span>
       {enabled && <Check className="w-4 h-4 text-emerald-400" />}

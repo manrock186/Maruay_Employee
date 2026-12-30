@@ -43,7 +43,7 @@ function AuthScreen() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500 mb-4 shadow-lg shadow-amber-500/30">
             <Users className="w-8 h-8 text-emerald-950" strokeWidth={2.5} />
           </div>
-          <h1 className="text-4xl font-bold text-white tracking-tight">ระบบจัดการพนักงาน</h1>
+          <h1 className="text-4xl font-bold text-white">ระบบจัดการพนักงาน</h1>
           <p className="text-emerald-200/70 mt-2 text-sm">Employee Management System</p>
         </div>
         <div onKeyDown={(e) => e.key === 'Enter' && handleSubmit()} className="bg-white/95 backdrop-blur rounded-2xl shadow-2xl p-8 border border-white/20">

@@ -69,7 +69,7 @@ function MonthSection({ group, open, onToggle, today, onChanged }) {
                     {row.waiting ? <td colSpan={3} className="px-2 pr-5 py-2 h-14"><Usual row={row} /></td> : <>
                     <td className="px-2 py-2 whitespace-nowrap text-stone-700">{row.bill?.dueDate ? shortDate(row.bill.dueDate, today) : row.bill && <span className="text-stone-400">ไม่ทราบ</span>}</td>
                     <td className="px-2 py-2"><div className="flex flex-wrap gap-1.5"><FileButtons row={row} short /></div></td>
-                    <td className="pl-2 pr-5 py-2"><div className="flex items-center justify-end min-h-[40px]">{paidBtn(row, true)}</div></td></>}
+                    <td className="pl-2 pr-5 py-2"><div className="flex items-center justify-end min-h-[44px]">{paidBtn(row, true)}</div></td></>}
                   </tr>
                 ))}
               </tbody>
@@ -141,7 +141,7 @@ function UtilityBillsPage() {
   return (
     <div className="h-full overflow-auto bg-stone-50/60">
       {header}
-      <div className="p-4 md:p-6 max-w-6xl space-y-4">
+      <div className="p-3 md:p-6 max-w-6xl space-y-3 md:space-y-4">
         <div className="grid grid-cols-2 md:flex md:flex-wrap md:items-center gap-2">
           <select aria-label="สถานที่" value={filter.site} onChange={(e) => change({ site: e.target.value })} className={`${sel} col-span-2 md:w-64`}>
             <option value="">ทุกสถานที่</option>{view.sites.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -156,15 +156,15 @@ function UtilityBillsPage() {
         </div>
 
         {/* ยอดรวมตามตัวกรอง · กดเพื่อเลือกสถานะ */}
-        <div role="group" aria-label="เลือกสถานะ" className="grid grid-cols-3 gap-2 md:gap-3">
+        <div role="group" aria-label="เลือกสถานะ" className="grid grid-cols-1 md:grid-cols-3 gap-1.5 md:gap-3">
           {TILES.map(([id, label, cls]) => {
             const t = view.totals[id];
             const on = filter.status === id;
             return (
               <button key={id} type="button" aria-pressed={on} onClick={() => change({ status: id })}
-                className={`rounded-xl border-2 px-2 md:px-5 py-3 text-left min-w-0 flex flex-col items-start ${on ? 'border-emerald-800 bg-white' : 'border-stone-200 bg-white hover:border-stone-300'}`}>
-                <span className={`text-xs md:text-sm whitespace-nowrap ${on ? 'font-semibold text-emerald-900' : 'text-stone-600'}`}>{label} {t.n} ใบ</span>
-                <span className={`${t.total >= 1e7 ? 'text-xs' : 'text-[clamp(12px,3.7vw,15px)]'} md:text-2xl font-bold tabular-nums tracking-tight whitespace-nowrap ${t.n ? cls : 'text-stone-400'}`}>{fmtMoney(t.total)}</span>
+                className={`rounded-xl border-2 min-h-[48px] px-4 md:px-5 py-2 md:py-3 text-left min-w-0 flex md:flex-col items-center md:items-start justify-between gap-x-3 ${on ? 'border-emerald-800 bg-white' : 'border-stone-200 bg-white hover:border-stone-300'}`}>
+                <span className={`text-sm whitespace-nowrap ${on ? 'font-semibold text-emerald-900' : 'text-stone-600'}`}>{label} {t.n} ใบ</span>
+                <span className={`text-lg md:text-2xl font-bold tabular-nums whitespace-nowrap ${t.n ? cls : 'text-stone-400'}`}>{fmtMoney(t.total)}</span>
                 <span className="hidden md:flex flex-wrap gap-x-3 text-xs text-stone-500 tabular-nums"><span>ค่าไฟ {fmtMoney(t.electric)}</span><span>ค่าน้ำ {fmtMoney(t.water)}</span></span>
               </button>
             );

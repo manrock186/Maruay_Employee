@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
-import { Users, Menu } from 'lucide-react';
+import { Menu, Building2 } from 'lucide-react';
 import { supabase, fromDB, toDB } from './supabase.js';
 import { applyTheme } from './lib/format.js';
 import { businessPositionId } from './lib/business.js';
@@ -14,6 +14,8 @@ import { AuthScreen } from './components/AuthScreen.jsx';
 import { PendingScreen } from './components/PendingScreen.jsx';
 import { NotificationBell } from './components/NotificationBell.jsx';
 import { Sidebar } from './components/Sidebar.jsx';
+import { BottomNav } from './components/BottomNav.jsx';
+import { navGroups, bottomTabs, accessibleBusinesses } from './components/navItems.js';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { Dashboard } from './pages/Dashboard.jsx';
 
@@ -1104,6 +1106,11 @@ export default function App() {
   if (profile.role === 'pending') return <PendingScreen profile={profile} />;
   if (dataLoading) return <LoadingScreen msg="กำลังโหลดข้อมูล..." />;
 
+  const groups = navGroups(profile, { myFormCount: myForms.length, myFormsPending });
+  const tabs = bottomTabs(groups);
+  const accessibleBiz = accessibleBusinesses(profile, businesses, zones);
+  const activeBizName = businesses.find((b) => b.id === activeBusinessId)?.name || accessibleBiz[0]?.name || 'ระบบพนักงาน';
+
   return (
     <div className="min-h-screen bg-stone-50 lg:flex">
       <style>{`
@@ -1121,21 +1128,31 @@ export default function App() {
         setView={setView}
         profile={profile}
         businesses={businesses}
-        zones={zones}
+        groups={groups}
+        accessibleBiz={accessibleBiz}
         activeBusinessId={activeBusinessId}
         setActiveBusinessId={changeBusiness}
         onThemeChange={changeTheme}
         myFormCount={myForms.length}
-        myFormsPending={myFormsPending}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />
-      <main className="flex-1 min-w-0 h-screen flex flex-col overflow-hidden">
+      <main className="flex-1 min-w-0 h-app flex flex-col overflow-hidden">
         <div className="shrink-0 flex items-center gap-2 px-3 py-2 bg-white/95 backdrop-blur border-b border-stone-200 z-30">
-          <button onClick={() => setSidebarOpen((o) => !o)} className="p-2 rounded-lg hover:bg-stone-100 text-stone-600" title="แสดง/ซ่อนเมนู" aria-label="เมนู"><Menu className="w-5 h-5" /></button>
-          <div className="w-7 h-7 rounded-md bg-amber-500 flex items-center justify-center lg:hidden"><Users className="w-4 h-4 text-emerald-950" strokeWidth={2.5} /></div>
-          <span className="font-semibold text-stone-700 text-sm lg:hidden">ระบบพนักงาน</span>
-          <div className="flex-1" />
+          <button onClick={() => setSidebarOpen((o) => !o)} className="hidden lg:flex w-11 h-11 items-center justify-center rounded-lg hover:bg-stone-100 text-stone-700" title="แสดง/ซ่อนเมนู" aria-label="แสดงหรือซ่อนเมนูข้าง"><Menu className="w-5 h-5" /></button>
+          {/* มือถือ: เลือกธุรกิจได้จากแถบบนทุกหน้า (จอคอมเลือกที่เมนูข้าง) */}
+          <div className="flex-1 min-w-0 lg:hidden">
+            {accessibleBiz.length > 1 ? (
+              <label className="flex items-center gap-2 max-w-[300px] h-11 pl-3 pr-2 rounded-lg bg-stone-100 text-stone-800">
+                <Building2 className="w-5 h-5 shrink-0 text-emerald-800" aria-hidden="true" />
+                <select aria-label="เลือกธุรกิจที่ต้องการดู" value={activeBusinessId || ''} onChange={(e) => changeBusiness(e.target.value)} className="flex-1 min-w-0 h-full bg-transparent font-medium truncate focus:outline-none">
+                  {profile.isOwner && <option value="">ทุกธุรกิจ</option>}
+                  {accessibleBiz.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </label>
+            ) : <div className="px-1 font-semibold text-stone-800 truncate">{activeBizName}</div>}
+          </div>
+          <div className="hidden lg:block flex-1" />
           <NotificationBell
             variant="light"
             notifications={notifications}
@@ -1332,6 +1349,7 @@ export default function App() {
         </Suspense>
         </ErrorBoundary>
         </div>
+        <BottomNav tabs={tabs} view={view} setView={setView} onMenu={() => setSidebarOpen(true)} menuBadge={tabs.some((t) => t.id === 'myforms') ? 0 : myFormsPending} />
       </main>
     </div>
   );

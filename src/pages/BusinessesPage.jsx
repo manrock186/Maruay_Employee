@@ -128,7 +128,7 @@ function BusinessesPage({ businesses, zones, employees, positions, profile, ops,
                                           <div className="w-12 h-12 rounded-lg overflow-hidden bg-emerald-100 border border-stone-200 flex items-center justify-center">
                                             {e.photo ? <img src={e.photo} alt={dispName(e)} className="w-full h-full object-cover" /> : <span className="text-base font-semibold text-emerald-800">{(dispName(e) || '?').trim().charAt(0)}</span>}
                                           </div>
-                                          <span className="text-[10px] text-stone-600 mt-1 text-center leading-tight w-full truncate">{dispName(e)}</span>
+                                          <span className="text-2xs text-stone-600 mt-1 text-center leading-tight w-full truncate">{dispName(e)}</span>
                                         </div>
                                       ))}
                                       {zoneEmps.length > 8 && (
@@ -150,7 +150,7 @@ function BusinessesPage({ businesses, zones, employees, positions, profile, ops,
                                       <div className="w-12 h-12 rounded-lg overflow-hidden bg-amber-100 border border-amber-200 flex items-center justify-center">
                                         {e.photo ? <img src={e.photo} alt={dispName(e)} className="w-full h-full object-cover" /> : <span className="text-base font-semibold text-amber-800">{(dispName(e) || '?').trim().charAt(0)}</span>}
                                       </div>
-                                      <span className="text-[10px] text-amber-800 mt-1 text-center leading-tight w-full truncate">{dispName(e)}</span>
+                                      <span className="text-2xs text-amber-800 mt-1 text-center leading-tight w-full truncate">{dispName(e)}</span>
                                     </div>
                                   ))}
                                   {crossZoneEmps.length > 8 && (

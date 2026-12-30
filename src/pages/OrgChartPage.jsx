@@ -30,7 +30,7 @@ function OrgChartPage({ businesses, zones, positions, employees, profile, active
   }, [employees, profile, activeBusinessId, isOwner, isBM, isZM, isViewer]);
   const roots = visible.filter((e) => !e.managerId || !visible.find((x) => x.id === e.managerId));
 
-  if ((isOwner || isBM || isViewer) && !activeBusinessId) return <div className="h-full overflow-auto"><PageHeader title="แผนผังองค์กร" /><div className="p-4 md:p-8"><EmptyState icon={Network} title="เลือกธุรกิจที่ sidebar" description="แผนผังองค์กรเป็นข้อมูลเฉพาะของแต่ละธุรกิจ — ต้องเลือกธุรกิจที่ sidebar ก่อน" /></div></div>;
+  if ((isOwner || isBM || isViewer) && !activeBusinessId) return <div className="h-full overflow-auto"><PageHeader title="แผนผังองค์กร" /><div className="p-4 md:p-8"><EmptyState icon={Network} title="เลือกธุรกิจที่จะดูก่อน" description="แผนผังองค์กรเป็นข้อมูลเฉพาะของแต่ละธุรกิจ — เลือกธุรกิจก่อน" /></div></div>;
 
   return (
     <div className="h-full overflow-auto">
@@ -65,7 +65,7 @@ function EmployeeTree({ employees, allEmployees, zones, positions, businesses, a
                   <span className="font-mono text-xs text-stone-400">#{emp.employeeNumber}</span>
                   <span className="truncate">{dispName(emp)}</span>
                   {isGuest && (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-sky-100 text-sky-700 text-[10px] font-medium rounded flex-shrink-0">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-sky-100 text-sky-700 text-2xs font-medium rounded flex-shrink-0">
                       <Building2 className="w-2.5 h-2.5" />ข้ามธุรกิจ{homeBiz ? ` • ${homeBiz.name}` : ''}
                     </span>
                   )}

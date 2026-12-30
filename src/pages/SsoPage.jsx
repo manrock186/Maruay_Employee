@@ -111,7 +111,7 @@ function SsoPage({ businesses, employees, activeBusinessId, profile, ops }) {
         </div>
 
         {tab === 'report' && (!activeBusinessId ? (
-          <EmptyState icon={Shield} title="เลือกธุรกิจที่ sidebar" description="บัญชีนายจ้างแยกตามธุรกิจ — รายงานจึงดูทีละธุรกิจ" />
+          <EmptyState icon={Shield} title="เลือกธุรกิจที่จะดูก่อน" description="บัญชีนายจ้างแยกตามธุรกิจ — รายงานจึงดูทีละธุรกิจ" />
         ) : (
           <div className="space-y-3">
             <div className="flex items-center gap-2 flex-wrap">
@@ -144,8 +144,8 @@ function SsoPage({ businesses, employees, activeBusinessId, profile, ops }) {
                       <tr key={r.e.id} className={r.flags.length ? 'bg-amber-50/50' : ''}>
                         <td className="px-3 py-2">
                           <div className="text-stone-800">{r.e.employeeNumber ? `#${r.e.employeeNumber} ` : ''}{dispName(r.e) || '—'}</div>
-                          <div className="text-[11px] text-stone-400">{r.reg ? SSO_STATUS[r.reg.status]?.label : 'ไม่มีทะเบียน'}{r.p ? ` · ${r.p.status === 'finalized' ? 'ปิดงวดแล้ว' : 'ร่าง'}` : ''}</div>
-                          {r.flags.map((f) => <div key={f} className="text-[11px] text-amber-700">⚠ {f}</div>)}
+                          <div className="text-2xs text-stone-400">{r.reg ? SSO_STATUS[r.reg.status]?.label : 'ไม่มีทะเบียน'}{r.p ? ` · ${r.p.status === 'finalized' ? 'ปิดงวดแล้ว' : 'ร่าง'}` : ''}</div>
+                          {r.flags.map((f) => <div key={f} className="text-2xs text-amber-700">⚠ {f}</div>)}
                         </td>
                         <td className="px-2 py-2 font-mono text-xs text-stone-500">{maskNationalId(r.e.nationalId) || '—'}</td>
                         <td className="px-2 py-2 text-right text-stone-600">{r.wageBase != null ? fmtMoney(r.wageBase) : '—'}</td>
@@ -249,7 +249,7 @@ function RatesSection({ rates, reload }) {
           <tbody className="divide-y divide-stone-100">
             {[...rates].reverse().map((r) => (
               <tr key={r.id}>
-                <td className="px-3 py-2">{new Date(`${String(r.effectiveFrom).slice(0, 10)}T00:00:00`).toLocaleDateString('th-TH', { dateStyle: 'medium' })}{r.note && <div className="text-[11px] text-stone-400">{r.note}</div>}</td>
+                <td className="px-3 py-2">{new Date(`${String(r.effectiveFrom).slice(0, 10)}T00:00:00`).toLocaleDateString('th-TH', { dateStyle: 'medium' })}{r.note && <div className="text-2xs text-stone-400">{r.note}</div>}</td>
                 <td className="px-2 py-2 text-right">{fmtMoney(r.wageMin)}</td>
                 <td className="px-2 py-2 text-right">{fmtMoney(r.wageMax)}</td>
                 <td className="px-2 py-2 text-right">{Number(r.rateEmployee)}%</td>

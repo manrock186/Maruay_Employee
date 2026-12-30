@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Users, Building2, MapPin, LogOut, Plus, Edit2, Trash2, Search, X, UserCircle, Shield, Camera, Calendar, Phone, Mail, AlertCircle, CheckCircle2, Award, Clock, CreditCard, FileText, Paperclip, Wallet, TrendingUp, TrendingDown, Hash } from 'lucide-react';
+import { Users, Building2, MapPin, LogOut, Plus, Edit2, Trash2, Search, X, UserCircle, Shield, Camera, Calendar, Phone, Mail, AlertCircle, CheckCircle2, Award, Clock, CreditCard, FileText, Paperclip, Wallet, TrendingUp, TrendingDown, Hash, ChevronRight } from 'lucide-react';
 import { hasSalarySplit, businessPositionId, businessBaseSalary } from '../lib/business.js';
 import { dispName, NATIONALITIES, natLabel, natFlag, isForeign, RESIGN_REASONS, resignLabel, isActive, SALARY_REASONS, salaryReasonLabel } from '../lib/format.js';
 import { WEEKDAY_LABELS, monthlyHolidayQuota, holidayQuotaHint, holidaySchemeLabel } from '../lib/holidays.js';
 import { MONTH_NAMES, fmtMoney, fmt, holidayStats } from '../lib/payroll.js';
 import { deleteDocument, resizeImage } from '../lib/storage.js';
+import { useIsMobile } from '../lib/hooks.js';
 import { docsOf, toFormDoc, docsError, diffDocs } from '../lib/employeeDocs.js';
 import { sso } from '../lib/sso.js';
 import { photoPatch } from '../lib/employeeColumns.js';
@@ -15,6 +16,7 @@ import { Modal, FormField, FormActions, EmptyState, PageHeader, Avatar, InfoItem
 
 // ============ EMPLOYEES PAGE ============
 function EmployeesPage({ businesses, zones, positions, employees, profile, activeBusinessId, activeZoneId, setActiveZoneId, publicHolidays = [], employeeDocs = null, expiryWarnMonths = 2, ops }) {
+  const isMobile = useIsMobile();
   const [editing, setEditing] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [viewing, setViewing] = useState(null);
@@ -156,36 +158,33 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
 
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title={filteredZoneName ? `พนักงาน — ${filteredZoneName}` : (allMode ? 'พนักงานทุกคน — ภาพรวมทุกธุรกิจ' : 'พนักงาน')} subtitle={`${visibleEmployees.length} คน${filteredZoneName ? ' ในโซนนี้' : (allMode ? ' รวมทุกธุรกิจ' : '')}`}>
+      <PageHeader title={filteredZoneName ? `พนักงาน — ${filteredZoneName}` : 'พนักงาน'} subtitle={`${visibleEmployees.length} คน${filteredZoneName ? ' ในโซนนี้' : (allMode ? ' รวมทุกธุรกิจ' : '')}`}>
         {canWrite && !allMode && targetBusinessId && (
-          <button onClick={() => { setEditing({}); setShowModal(true); }} className="flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" /> เพิ่มพนักงาน</button>
+          <button onClick={() => { setEditing({}); setShowModal(true); }} className="flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium"><Plus className="w-5 h-5" /> เพิ่มพนักงาน</button>
         )}
       </PageHeader>
-      <div className="p-4 md:p-8">
-        {allMode && (
-          <div className="mb-4 flex items-start gap-2 px-4 py-3 bg-sky-50 border border-sky-200 rounded-lg text-sm text-sky-900">
-            <Building2 className="w-4 h-4 mt-0.5 flex-shrink-0" />
-            <div>กำลังดูพนักงานจาก<strong> ทุกธุรกิจ ({businesses.length} ที่)</strong> รวมกัน — เลือกธุรกิจที่ sidebar เพื่อกรองเฉพาะธุรกิจเดียว หรือเพิ่มพนักงานใหม่</div>
-          </div>
+      <div className="p-3 md:p-8">
+        {allMode && canWrite && (
+          <p className="mb-3 px-1 text-sm text-stone-600">จะเพิ่มพนักงานใหม่ ให้เลือกธุรกิจ{isMobile ? 'ที่แถบบนสุด' : 'ที่เมนูข้าง'}ก่อน</p>
         )}
         {(isOwner || isBM) && activeZoneId && (
           <div className="mb-4 inline-flex items-center gap-2 px-3 py-1.5 bg-amber-100 border border-amber-200 rounded-full text-sm text-amber-800">
             <MapPin className="w-3.5 h-3.5" /><span>กรองตามโซน: <strong>{filteredZoneName}</strong></span>
-            <button onClick={() => setActiveZoneId(null)} className="ml-1 p-0.5 hover:bg-amber-200 rounded-full"><X className="w-3.5 h-3.5" /></button>
+            <button onClick={() => setActiveZoneId(null)} aria-label="เลิกกรองโซน" className="-my-1 -mr-2 w-9 h-9 flex items-center justify-center hover:bg-amber-200 rounded-full"><X className="w-4 h-4" /></button>
           </div>
         )}
-        <div className="flex flex-wrap gap-3 mb-6">
-          <div className="relative flex-1 min-w-[240px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหาชื่อ, เลขพนักงาน, เบอร์โทร, อีเมล..." className="w-full pl-10 pr-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600 bg-white" />
+        <div className="flex flex-wrap gap-2 md:gap-3 mb-4 md:mb-6">
+          <div className="relative basis-full md:basis-0 md:flex-1 min-w-[240px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-stone-400" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="ค้นหาพนักงาน" placeholder="ค้นหาชื่อ เลขพนักงาน หรือเบอร์โทร" className="w-full min-h-[48px] md:min-h-[44px] pl-11 pr-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600 bg-white" />
           </div>
-          <div className="inline-flex rounded-lg border border-stone-300 overflow-hidden">
+          <div role="group" aria-label="สถานะพนักงาน" className="flex-1 md:flex-none inline-flex rounded-lg border border-stone-300 overflow-hidden">
             {[['active', 'ทำงานอยู่'], ['resigned', 'ลาออกแล้ว'], ['all', 'ทั้งหมด']].map(([v, label]) => (
-              <button key={v} onClick={() => setStatusFilter(v)} className={`px-3 py-2 text-sm font-medium ${statusFilter === v ? 'bg-emerald-900 text-white' : 'bg-white text-stone-600 hover:bg-stone-50'}`}>{label}</button>
+              <button key={v} onClick={() => setStatusFilter(v)} aria-pressed={statusFilter === v} className={`flex-1 md:flex-none min-h-[44px] px-3 text-sm font-medium whitespace-nowrap ${statusFilter === v ? 'bg-emerald-900 text-white' : 'bg-white text-stone-600 hover:bg-stone-50'}`}>{label}</button>
             ))}
           </div>
           {(isOwner || isBM) && activeBusinessId && (
-            <select value={activeZoneId || 'all'} onChange={(e) => setActiveZoneId(e.target.value === 'all' ? null : e.target.value)} className="px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600 bg-white">
+            <select value={activeZoneId || 'all'} aria-label="กรองตามโซน" onChange={(e) => setActiveZoneId(e.target.value === 'all' ? null : e.target.value)} className="basis-full md:basis-auto min-h-[44px] px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600 bg-white">
               <option value="all">ทุกโซน</option>
               {visibleZones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
               <option value="__nozone__">— ไม่จำกัดโซน —</option>
@@ -193,7 +192,17 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
           )}
         </div>
         {visibleEmployees.length === 0 ? (
-          <EmptyState icon={Users} title="ยังไม่มีพนักงาน" description="กดปุ่ม 'เพิ่มพนักงาน' เพื่อเริ่มต้น" />
+          search.trim() || activeZoneId || statusFilter !== 'active'
+            ? <EmptyState icon={Search} title="ไม่พบพนักงาน" description="ลองพิมพ์คำอื่น หรือล้างตัวกรองแล้วดูใหม่" action={<button onClick={() => { setSearch(''); setStatusFilter('active'); setActiveZoneId(null); }} className="min-h-[44px] px-5 rounded-lg border border-stone-300 bg-white text-sm font-medium text-stone-800">ล้างตัวกรอง</button>} />
+            : <EmptyState icon={Users} title="ยังไม่มีพนักงาน" description="กดปุ่ม 'เพิ่มพนักงาน' เพื่อเริ่มต้น" />
+        ) : isMobile ? (
+          <ul className="bg-white rounded-2xl border border-stone-200 divide-y divide-stone-100 overflow-hidden">
+            {visibleEmployees.map((emp) => {
+              const zone = zones.find((z) => z.id === emp.zoneId);
+              const pos = positions.find((p) => p.id === (activeBusinessId ? businessPositionId(emp, activeBusinessId) : emp.positionId));
+              return <EmployeeRow key={emp.id} emp={emp} pos={pos} zone={zone} biz={allMode ? businesses.find((b) => b.id === emp.businessId) : null} onOpen={() => setViewing(emp)} />;
+            })}
+          </ul>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {visibleEmployees.map((emp) => {
@@ -206,7 +215,7 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
               const extraBizCount = (emp.additionalBusinessIds || []).length;
               const resigned = !isActive(emp);
               return (
-                <div key={emp.id} onClick={() => setViewing(emp)} className={`bg-white rounded-xl border ${resigned ? 'border-stone-200 opacity-70' : 'border-stone-200'} hover:shadow-lg hover:-translate-y-0.5 hover:border-emerald-300 transition-all group overflow-hidden cursor-pointer`}>
+                <div key={emp.id} onClick={() => setViewing(emp)} className={`bg-white rounded-xl border ${resigned ? 'border-stone-200 opacity-70' : 'border-stone-200'} hover:border-emerald-600 transition-colors overflow-hidden cursor-pointer`}>
                   <div className="relative aspect-square bg-gradient-to-br from-stone-100 to-stone-200 overflow-hidden">
                     {emp.photo ? <img src={emp.photo} alt={display} className={`w-full h-full object-contain ${resigned ? 'grayscale' : ''}`} /> : (
                       <div className="w-full h-full flex items-center justify-center"><div className={`w-24 h-24 rounded-full text-white text-3xl font-semibold flex items-center justify-center ${resigned ? 'bg-stone-400' : 'bg-gradient-to-br from-emerald-700 to-emerald-900'}`}>{initials}</div></div>
@@ -217,9 +226,9 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
                       </div>
                     )}
                     {canWrite && !resigned && (
-                      <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button onClick={(e) => { e.stopPropagation(); setEditing(emp); setShowModal(true); }} className="p-2 bg-white/95 hover:bg-white rounded-lg text-stone-700 shadow-sm"><Edit2 className="w-4 h-4" /></button>
-                        <button onClick={(e) => { e.stopPropagation(); del(emp.id); }} className="p-2 bg-white/95 hover:bg-white rounded-lg text-red-600 shadow-sm"><Trash2 className="w-4 h-4" /></button>
+                      <div className="absolute top-2 right-2 flex gap-1">
+                        <button onClick={(e) => { e.stopPropagation(); setEditing(emp); setShowModal(true); }} aria-label={`แก้ไขข้อมูล ${display}`} title="แก้ไข" className="w-10 h-10 shrink-0 flex items-center justify-center bg-white/95 hover:bg-white rounded-lg text-stone-700 border border-stone-200"><Edit2 className="w-4 h-4" /></button>
+                        <button onClick={(e) => { e.stopPropagation(); del(emp.id); }} aria-label={`ลบ ${display}`} title="ลบ" className="w-10 h-10 shrink-0 flex items-center justify-center bg-white/95 hover:bg-white rounded-lg text-red-700 border border-stone-200"><Trash2 className="w-4 h-4" /></button>
                       </div>
                     )}
                     {(zone || pos?.crossZone) && (
@@ -230,7 +239,7 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
                     )}
                     {isForeign(emp.nationality) && (
                       <div className="absolute top-2 left-2">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-900/90 text-white text-[10px] font-medium rounded-md backdrop-blur"><span className="text-xs leading-none">{natFlag(emp.nationality)}</span>{natLabel(emp.nationality)}</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-900/90 text-white text-2xs font-medium rounded-md backdrop-blur"><span className="text-xs leading-none">{natFlag(emp.nationality)}</span>{natLabel(emp.nationality)}</span>
                       </div>
                     )}
                   </div>
@@ -240,13 +249,13 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
                     {hasNick && <div className="text-xs text-stone-400 truncate">{emp.name}</div>}
                     <div className="text-sm text-stone-500 truncate">{pos?.name || 'ยังไม่กำหนดตำแหน่ง'}</div>
                     {allMode && empBiz && (
-                      <div className="mt-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-medium rounded">
-                        <Building2 className="w-2.5 h-2.5" />{empBiz.name}
+                      <div className="mt-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-50 text-emerald-700 text-2xs font-medium rounded">
+                        <Building2 className="w-3 h-3" />{empBiz.name}
                       </div>
                     )}
                     {extraBizCount > 0 && (
-                      <div className="mt-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 bg-sky-50 text-sky-700 text-[10px] font-medium rounded">
-                        <Building2 className="w-2.5 h-2.5" />ดูแลอีก {extraBizCount} ธุรกิจ
+                      <div className="mt-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 bg-sky-50 text-sky-700 text-2xs font-medium rounded">
+                        <Building2 className="w-3 h-3" />ดูแลอีก {extraBizCount} ธุรกิจ
                       </div>
                     )}
                     {emp.phone && <div className="mt-2 text-xs text-stone-500 flex items-center gap-1.5"><Phone className="w-3 h-3" /><span className="truncate">{emp.phone}</span></div>}
@@ -275,6 +284,39 @@ function EmployeesPage({ businesses, zones, positions, employees, profile, activ
         <SalaryRaiseModal employee={raisingEmp} ops={ops} onClose={() => setRaisingEmp(null)} onSaved={() => { setRaisingEmp(null); setSalaryReload((n) => n + 1); }} />
       )}
     </div>
+  );
+}
+
+// แถวพนักงานบนมือถือ: แตะที่แถว = เปิดรายละเอียด · ปุ่มโทรศัพท์ = โทรออกเลย (หนึ่งจอเห็นหลายคน ไม่ต้องเลื่อนทีละรูปใหญ่)
+function EmployeeRow({ emp, pos, zone, biz, onOpen }) {
+  const display = dispName(emp);
+  const resigned = !isActive(emp);
+  const realName = emp.nickname?.trim() && emp.nickname.trim() !== emp.name?.trim() ? emp.name : '';
+  const line2 = [pos?.name || 'ยังไม่กำหนดตำแหน่ง', zone?.name || (pos?.crossZone ? 'ไม่จำกัดโซน' : '')].filter(Boolean).join(' · ');
+  const extra = (emp.additionalBusinessIds || []).length;
+  const line3 = [biz?.name, isForeign(emp.nationality) ? `${natFlag(emp.nationality)} ${natLabel(emp.nationality)}` : '', extra ? `ดูแลอีก ${extra} ธุรกิจ` : ''].filter(Boolean).join(' · ');
+  return (
+    <li className="flex items-stretch">
+      <button type="button" onClick={onOpen} className={`flex-1 min-w-0 flex items-center gap-3 pl-3 py-2.5 text-left active:bg-stone-50 ${resigned ? 'opacity-75' : ''}`}>
+        {emp.photo ? <img src={emp.photo} alt="" loading="lazy" className={`w-16 h-16 rounded-xl object-cover object-top bg-stone-100 shrink-0 ${resigned ? 'grayscale' : ''}`} />
+          : <span className={`w-16 h-16 rounded-xl flex items-center justify-center shrink-0 text-white text-xl font-semibold ${resigned ? 'bg-stone-500' : 'bg-emerald-800'}`}>{display.slice(0, 1)}</span>}
+        <span className="flex-1 min-w-0">
+          <span className="flex items-baseline gap-2">
+            <span className="font-semibold text-lg leading-snug text-stone-800 truncate">{display}</span>
+            <span className="text-xs text-stone-500 tabular-nums shrink-0">#{emp.employeeNumber || '—'}</span>
+          </span>
+          {realName && <span className="block text-xs text-stone-500 truncate">{realName}</span>}
+          <span className="block text-sm text-stone-700 truncate">{line2}</span>
+          {(line3 || resigned) && <span className="block text-xs text-stone-500 truncate">{resigned && <b className="font-semibold text-stone-700">ลาออกแล้ว{line3 ? ' · ' : ''}</b>}{line3}</span>}
+        </span>
+        {!emp.phone && <ChevronRight className="w-5 h-5 mr-3 text-stone-400 shrink-0" />}
+      </button>
+      {emp.phone && (
+        <a href={`tel:${emp.phone.replace(/[^0-9+]/g, '')}`} aria-label={`โทรหา ${display}`} className="w-16 shrink-0 flex items-center justify-center text-emerald-800 active:bg-emerald-50">
+          <span className="w-11 h-11 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center"><Phone className="w-5 h-5" /></span>
+        </a>
+      )}
+    </li>
   );
 }
 
@@ -497,26 +539,36 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
   };
 
   return (
-    <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between">
+    <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`รายละเอียดพนักงาน ${display}`} className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-4xl max-h-[94vh] sm:max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="px-4 sm:px-6 py-2.5 border-b border-stone-200 flex items-center justify-between gap-2">
           <h2 className="font-semibold text-stone-800">รายละเอียดพนักงาน</h2>
           <div className="flex items-center gap-2">
-            {canResign && <button onClick={() => setShowCard(true)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-sm font-medium"><CreditCard className="w-4 h-4" /> บัตรพนักงาน</button>}
-            <button onClick={onClose} className="p-1.5 hover:bg-stone-100 rounded-lg text-stone-500"><X className="w-5 h-5" /></button>
+            {canResign && <button onClick={() => setShowCard(true)} className="flex items-center gap-1.5 min-h-[44px] px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-sm font-medium whitespace-nowrap"><CreditCard className="w-4 h-4" /> บัตรพนักงาน</button>}
+            <button onClick={onClose} aria-label="ปิด" className="w-11 h-11 -mr-2 flex items-center justify-center hover:bg-stone-100 rounded-lg text-stone-700"><X className="w-5 h-5" /></button>
           </div>
         </div>
-        <div className="overflow-auto">
-          <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-6 p-6">
-            <div className="aspect-square bg-gradient-to-br from-stone-100 to-stone-200 rounded-2xl overflow-hidden">
+        <div className="overflow-auto overscroll-contain">
+          <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-4 md:gap-6 p-4 sm:p-6">
+            <div className="hidden md:block aspect-square bg-gradient-to-br from-stone-100 to-stone-200 rounded-2xl overflow-hidden">
               {employee.photo ? <img src={employee.photo} alt={display} className="w-full h-full object-contain" /> : (
                 <div className="w-full h-full flex items-center justify-center"><div className="w-32 h-32 rounded-full bg-gradient-to-br from-emerald-700 to-emerald-900 text-white text-5xl font-semibold flex items-center justify-center">{initials}</div></div>
               )}
             </div>
-            <div>
-              <div className="text-sm font-mono text-stone-500">#{employee.employeeNumber || '—'}</div>
-              <h1 className="text-3xl font-bold text-stone-800">{display}</h1>
-              {hasNick && <div className="text-sm text-stone-500 mt-0.5">ชื่อจริง: {employee.name}</div>}
+            <div className="min-w-0">
+              <div className="flex items-center gap-4">
+                {/* มือถือ: รูปเล็กข้างชื่อ (จอคอมมีรูปใหญ่ทางซ้ายแล้ว) */}
+                {employee.photo ? <img src={employee.photo} alt={display} className="md:hidden w-24 h-24 rounded-2xl object-cover object-top bg-stone-100 shrink-0" />
+                  : <div className="md:hidden w-24 h-24 rounded-2xl bg-emerald-800 text-white text-3xl font-semibold flex items-center justify-center shrink-0">{initials}</div>}
+                <div className="min-w-0">
+                  <div className="text-sm text-stone-500 tabular-nums">#{employee.employeeNumber || '—'}</div>
+                  <h1 className="text-2xl md:text-3xl font-bold text-stone-800 leading-snug">{display}</h1>
+                  {hasNick && <div className="text-sm text-stone-600">{employee.name}</div>}
+                </div>
+              </div>
+              {employee.phone && !resigned && (
+                <a href={`tel:${employee.phone.replace(/[^0-9+]/g, '')}`} className="md:hidden mt-3 min-h-[48px] flex items-center justify-center gap-2 rounded-xl border border-emerald-700 text-emerald-800 font-semibold"><Phone className="w-5 h-5" />โทร {employee.phone}</a>
+              )}
               <div className="flex flex-wrap items-center gap-2 mt-2">
                 {pos && <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-100 text-emerald-800 text-sm font-medium rounded-md"><Award className="w-3.5 h-3.5" />{pos.name}</span>}
                 {zone ? <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-stone-100 text-stone-700 text-sm rounded-md"><MapPin className="w-3.5 h-3.5" />{zone.name}</span>
@@ -536,7 +588,7 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
                         <div key={b.id} className="flex items-center justify-between gap-2 px-2 py-1 bg-white border border-stone-200 rounded text-xs">
                           <span className="flex items-center gap-1.5">
                             <span className="font-medium text-stone-800">{b.name}</span>
-                            {i === 0 && <span className="text-[9px] text-emerald-600">หลัก</span>}
+                            {i === 0 && <span className="text-2xs text-emerald-600">หลัก</span>}
                             {bp && <span className="text-stone-500">• {bp.name}</span>}
                           </span>
                           {canRaise && bsal > 0 && <span className="text-stone-600">{fmtMoney(bsal)} ฿</span>}
@@ -544,7 +596,7 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
                       );
                     })}
                   </div>
-                  {canRaise && hasSalarySplit(employee) && <p className="text-[11px] text-sky-700 mt-1.5">แยกเงินเดือน + ทำสลิปแยกต่อธุรกิจ</p>}
+                  {canRaise && hasSalarySplit(employee) && <p className="text-2xs text-sky-700 mt-1.5">แยกเงินเดือน + ทำสลิปแยกต่อธุรกิจ</p>}
                 </div>
               )}
               {resigned && (
@@ -560,7 +612,7 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 mt-5">
-                <InfoItem icon={Phone} label="เบอร์โทร" value={employee.phone} />
+                <div className={employee.phone && !resigned ? 'hidden md:block' : ''}><InfoItem icon={Phone} label="เบอร์โทร" value={employee.phone} /></div>
                 <InfoItem icon={Mail} label="อีเมล" value={employee.email} />
                 <InfoItem icon={Calendar} label="วันเริ่มงาน" value={fmt(employee.startDate)} hint={yos != null ? `${yos} ปี` : null} />
                 <InfoItem icon={Calendar} label="วันเกิด" value={fmt(employee.birthDate)} />
@@ -571,13 +623,13 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
           </div>
 
           {(foreign || docs?.length > 0) && (
-            <div className="px-6 pb-2">
+            <div className="px-4 sm:px-6 pb-2">
               <EmployeeDocsView docs={docs} employee={employee} canView={isOwner} warnMonths={expiryWarnMonths} />
             </div>
           )}
 
           {employee.applicationDocs?.length > 0 && (
-            <div className="px-6 pb-2">
+            <div className="px-4 sm:px-6 pb-2">
               <div className="bg-stone-50 border border-stone-200 rounded-xl p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <Paperclip className="w-4 h-4 text-stone-600" />
@@ -589,7 +641,7 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
           )}
 
           {(employee.address || employee.nationalId || employee.idCardExpiry || employee.notes) && (
-            <div className="px-6 pb-6 space-y-4 pt-4">
+            <div className="px-4 sm:px-6 pb-6 space-y-3 pt-4">
               {employee.address && <DetailBlock icon={MapPin} label="ที่อยู่" value={employee.address} />}
               {employee.nationalId && <DetailBlock icon={Shield} label="เลขบัตรประชาชน" value={employee.nationalId} mono />}
               {employee.idCardExpiry && <DetailBlock icon={Shield} label="บัตรประจำตัวหมดอายุ" value={`${fmt(employee.idCardExpiry)} • ${expLabel(employee.idCardExpiry)}`} />}
@@ -597,10 +649,10 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
             </div>
           )}
           {canRaise && (
-            <div className="px-6 pb-6">
+            <div className="px-4 sm:px-6 pb-6">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2 flex-wrap"><Wallet className="w-4 h-4 text-stone-500" /><h3 className="font-medium text-stone-700">เงินเดือนปัจจุบัน {fmtMoney(employee.baseSalary)} ฿</h3>{employee.onProbation && Number(employee.probationSalary) > 0 && <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-100 text-amber-800 text-xs font-medium rounded"><Clock className="w-3 h-3" />ทดลองงาน {fmtMoney(employee.probationSalary)} ฿ • {employee.probationMonths || 0} รอบบิล</span>}</div>
-                {!resigned && <button onClick={onRaise} className="flex items-center gap-1.5 px-3 py-1.5 text-emerald-700 hover:bg-emerald-50 border border-emerald-300 rounded-lg text-sm font-medium"><TrendingUp className="w-3.5 h-3.5" /> ปรับเงินเดือน</button>}
+                {!resigned && <button onClick={onRaise} className="flex items-center gap-1.5 min-h-[44px] px-3 text-emerald-700 hover:bg-emerald-50 border border-emerald-300 rounded-lg text-sm font-medium whitespace-nowrap"><TrendingUp className="w-3.5 h-3.5" /> ปรับเงินเดือน</button>}
               </div>
               {salaryHistory === null ? (
                 <div className="text-xs text-stone-400">กำลังโหลดประวัติ...</div>
@@ -621,7 +673,7 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-sm font-medium text-stone-800">{fmtMoney(sc.oldSalary)} → {fmtMoney(sc.newSalary)} ฿</span>
                             <span className={`text-xs font-medium ${diff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>({diff >= 0 ? '+' : ''}{pct.toFixed(1)}%)</span>
-                            {pending && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[10px] font-medium rounded"><Clock className="w-2.5 h-2.5" />รอมีผล</span>}
+                            {pending && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-100 text-amber-700 text-2xs font-medium rounded"><Clock className="w-2.5 h-2.5" />รอมีผล</span>}
                           </div>
                           <div className="text-xs text-stone-500 mt-0.5">{salaryReasonLabel(sc.reason)} • มีผล {sc.effectiveDate ? `${MONTH_NAMES[new Date(sc.effectiveDate).getMonth()]} ${new Date(sc.effectiveDate).getFullYear() + 543}` : '—'}</div>
                           {sc.note && <div className="text-xs text-stone-400 mt-0.5">{sc.note}</div>}
@@ -634,13 +686,13 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
             </div>
           )}
           {canRaise && (
-            <div className="px-6 pb-6">
+            <div className="px-4 sm:px-6 pb-6">
               <div className="flex items-center gap-2 mb-3"><Shield className="w-4 h-4 text-stone-500" /><h3 className="font-medium text-stone-700">ประกันสังคม</h3></div>
               <SsoPanel employee={employee} businesses={businesses} isOwner={isOwner} />
             </div>
           )}
           {canRaise && (
-            <div className="px-6 pb-6">
+            <div className="px-4 sm:px-6 pb-6">
               <div className="flex items-center gap-2 mb-3 flex-wrap">
                 <Calendar className="w-4 h-4 text-stone-500" />
                 <h3 className="font-medium text-stone-700">สถิติวันหยุด</h3>
@@ -658,10 +710,10 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
                   <>
                     {/* สรุป 12 งวดล่าสุด — ใช้ประกอบการพิจารณาขึ้นเงินเดือน */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-                      <div className="p-2.5 bg-stone-50 rounded-lg border border-stone-200"><div className="text-[11px] text-stone-500">งวดที่ดู</div><div className="text-sm font-semibold text-stone-800">{r.periods} งวดล่าสุด</div></div>
-                      <div className={`p-2.5 rounded-lg border ${r.excessDays > 0 ? 'bg-red-50 border-red-200' : 'bg-stone-50 border-stone-200'}`}><div className="text-[11px] text-stone-500">หยุดเกินรวม</div><div className={`text-sm font-semibold ${r.excessDays > 0 ? 'text-red-600' : 'text-stone-800'}`}>{d(r.excessDays)} วัน <span className="font-normal text-xs text-stone-500">({r.overPeriods}/{r.periods} งวด)</span></div></div>
-                      <div className={`p-2.5 rounded-lg border ${r.creditDays > 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-stone-50 border-stone-200'}`}><div className="text-[11px] text-stone-500">ทำงานวันหยุด</div><div className={`text-sm font-semibold ${r.creditDays > 0 ? 'text-emerald-700' : 'text-stone-800'}`}>{d(r.creditDays)} วัน</div></div>
-                      <div className="p-2.5 bg-stone-50 rounded-lg border border-stone-200"><div className="text-[11px] text-stone-500">ผลเงินสุทธิ</div><div className={`text-sm font-semibold ${r.amount < 0 ? 'text-red-600' : r.amount > 0 ? 'text-emerald-700' : 'text-stone-800'}`}>{r.amount >= 0 ? '+' : '−'}{fmtMoney(Math.abs(r.amount))} ฿</div></div>
+                      <div className="p-2.5 bg-stone-50 rounded-lg border border-stone-200"><div className="text-2xs text-stone-500">งวดที่ดู</div><div className="text-sm font-semibold text-stone-800">{r.periods} งวดล่าสุด</div></div>
+                      <div className={`p-2.5 rounded-lg border ${r.excessDays > 0 ? 'bg-red-50 border-red-200' : 'bg-stone-50 border-stone-200'}`}><div className="text-2xs text-stone-500">หยุดเกินรวม</div><div className={`text-sm font-semibold ${r.excessDays > 0 ? 'text-red-600' : 'text-stone-800'}`}>{d(r.excessDays)} วัน <span className="font-normal text-xs text-stone-500">({r.overPeriods}/{r.periods} งวด)</span></div></div>
+                      <div className={`p-2.5 rounded-lg border ${r.creditDays > 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-stone-50 border-stone-200'}`}><div className="text-2xs text-stone-500">ทำงานวันหยุด</div><div className={`text-sm font-semibold ${r.creditDays > 0 ? 'text-emerald-700' : 'text-stone-800'}`}>{d(r.creditDays)} วัน</div></div>
+                      <div className="p-2.5 bg-stone-50 rounded-lg border border-stone-200"><div className="text-2xs text-stone-500">ผลเงินสุทธิ</div><div className={`text-sm font-semibold ${r.amount < 0 ? 'text-red-600' : r.amount > 0 ? 'text-emerald-700' : 'text-stone-800'}`}>{r.amount >= 0 ? '+' : '−'}{fmtMoney(Math.abs(r.amount))} ฿</div></div>
                     </div>
                     <div className="rounded-lg border border-stone-200 overflow-hidden">
                       <table className="w-full text-xs">
@@ -671,7 +723,7 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
                         <tbody className="divide-y divide-stone-100">
                           {rows.map((h) => (
                             <tr key={h.id} className={h.excess > 0 ? 'bg-red-50/40' : h.excess < 0 ? 'bg-emerald-50/40' : ''}>
-                              <td className="px-3 py-1.5 text-stone-700">{MONTH_NAMES[h.month - 1]} {h.year + 543}{h.note && <span className="block text-[10px] text-stone-400">{h.note}</span>}</td>
+                              <td className="px-3 py-1.5 text-stone-700">{MONTH_NAMES[h.month - 1]} {h.year + 543}{h.note && <span className="block text-2xs text-stone-400">{h.note}</span>}</td>
                               <td className="px-2 py-1.5 text-right text-stone-500">{d(h.quota)}</td>
                               <td className="px-2 py-1.5 text-right text-stone-700">{d(h.taken)}</td>
                               <td className={`px-2 py-1.5 text-right font-medium ${h.excess > 0 ? 'text-red-600' : h.excess < 0 ? 'text-emerald-700' : 'text-stone-400'}`}>{h.excess > 0 ? `+${d(h.excess)}` : h.excess < 0 ? `−${d(-h.excess)}` : '0'}</td>
@@ -690,7 +742,7 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
             </div>
           )}
           {reports.length > 0 && (
-            <div className="px-6 pb-6">
+            <div className="px-4 sm:px-6 pb-6">
               <div className="flex items-center gap-2 mb-3"><Users className="w-4 h-4 text-stone-500" /><h3 className="font-medium text-stone-700">ลูกน้องโดยตรง ({reports.length} คน)</h3></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {reports.map((r) => {
@@ -702,7 +754,7 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
           )}
         </div>
         {canWrite && (
-          <div className="px-6 py-3 border-t border-stone-200 bg-stone-50 flex justify-between gap-2">
+          <div className="px-3 sm:px-6 py-3 border-t border-stone-200 bg-white flex justify-between gap-2 page-actions">
             <div>
               {canResign && (resigned ? (
                 <button onClick={onRehire} className="flex items-center gap-2 px-4 py-2 text-emerald-700 hover:bg-emerald-50 border border-emerald-300 rounded-lg text-sm font-medium"><UserCircle className="w-4 h-4" /> จ้างกลับ</button>
@@ -711,8 +763,8 @@ function EmployeeDetailModal({ employee, docs = null, expiryWarnMonths = 2, sala
               ))}
             </div>
             <div className="flex gap-2">
-              {isOwner && <button onClick={onDelete} className="flex items-center gap-2 px-4 py-2 text-red-600 hover:bg-red-50 rounded-lg text-sm font-medium"><Trash2 className="w-4 h-4" /> ลบ</button>}
-              {!resigned && <button onClick={onEdit} className="flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium"><Edit2 className="w-4 h-4" /> แก้ไข</button>}
+              {isOwner && <button onClick={onDelete} className="flex items-center gap-2 px-3 sm:px-4 py-2 text-red-700 hover:bg-red-50 rounded-lg text-sm font-medium"><Trash2 className="w-4 h-4" /> ลบ</button>}
+              {!resigned && <button onClick={onEdit} className="flex items-center gap-2 px-6 py-2 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium"><Edit2 className="w-4 h-4" /> แก้ไข</button>}
             </div>
           </div>
         )}
@@ -976,11 +1028,11 @@ function EmployeeForm({ initial, zones, positions, allPositions, employees, busi
   };
 
   return (
-    <div className="space-y-5 max-h-[70vh] overflow-y-auto pr-2">
+    <div className="space-y-5">
       <div className="flex items-center gap-4">
         <div className="relative">
           <Avatar photo={photo} name={dispName({ nickname, name })} size={80} />
-          <button onClick={() => fileRef.current?.click()} disabled={uploading} className="absolute -bottom-1 -right-1 w-7 h-7 bg-amber-500 hover:bg-amber-400 text-emerald-950 rounded-full flex items-center justify-center shadow-md disabled:opacity-50"><Camera className="w-3.5 h-3.5" /></button>
+          <button onClick={() => fileRef.current?.click()} disabled={uploading} aria-label="เลือกรูปโปรไฟล์" className="absolute -bottom-2 -right-2 w-11 h-11 border-2 border-white bg-amber-500 hover:bg-amber-400 text-emerald-950 rounded-full flex items-center justify-center shadow-md disabled:opacity-50"><Camera className="w-3.5 h-3.5" /></button>
           <input ref={fileRef} type="file" accept="image/*" onChange={handlePhoto} className="hidden" />
         </div>
         <div><div className="text-sm font-medium text-stone-700">รูปโปรไฟล์</div><div className="text-xs text-stone-500 mt-0.5">{uploading ? 'กำลังประมวลผล...' : 'คลิกที่ไอคอนกล้องเพื่ออัปโหลด'}</div></div>
@@ -1189,7 +1241,7 @@ function EmployeeForm({ initial, zones, positions, allPositions, employees, busi
 
       <FormField label="ที่อยู่"><textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600 resize-none" /></FormField>
       <FormField label="บันทึกเพิ่มเติม"><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600 resize-none" /></FormField>
-      <FormActions onCancel={onCancel} onSubmit={submit} />
+      <FormActions onCancel={onCancel} onSubmit={submit} sticky />
     </div>
   );
 }

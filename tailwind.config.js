@@ -39,6 +39,19 @@ export default {
       fontFamily: {
         sans: ['IBM Plex Sans Thai Looped', 'system-ui', 'sans-serif'],
       },
+      // ขนาดตัวหนังสือ: ค่าจริงอยู่ใน src/index.css (--fs-*) เพราะมือถือใช้ใหญ่กว่าจอคอม
+      // เล็กสุดที่ใช้ได้คือ text-2xs (ป้ายสั้นๆ) — ไม่ใช้ text-[9..11px] แล้ว
+      fontSize: {
+        '2xs': ['var(--fs-2xs)', { lineHeight: 'var(--lh-2xs)' }],
+        xs: ['var(--fs-xs)', { lineHeight: 'var(--lh-xs)' }],
+        sm: ['var(--fs-sm)', { lineHeight: 'var(--lh-sm)' }],
+      },
+      // ตัวหนังสือสีเทาอ่อน/สีสถานะเดิมจางเกินไปบนพื้นขาว → เข้มขึ้นให้อ่านออก (≥ 4.5:1) · พื้นหลัง/ขอบใช้สีเดิม
+      textColor: {
+        stone: { 400: '#6b655f', 500: '#57534e' },
+        emerald: { 600: primary[700] },
+        amber: { 600: accent[700] },
+      },
     },
   },
   plugins: [],

@@ -178,11 +178,11 @@ function PublicHolidaySettings({ publicHolidays, ops }) {
           {rows.map((h) => (
             <div key={h.id} className="flex items-center gap-3 px-3 py-2 text-sm">
               <span className={`w-24 flex-shrink-0 font-mono text-xs ${isWeekend(h.holidayDate) ? 'text-stone-400' : 'text-stone-600'}`}>{fmtTh(h.holidayDate)}</span>
-              <span className="flex-1 text-stone-800 min-w-0 truncate">{h.name}{isWeekend(h.holidayDate) && <span className="ml-2 text-[10px] text-stone-400">(ตรงเสาร์-อาทิตย์)</span>}</span>
+              <span className="flex-1 text-stone-800 min-w-0 truncate">{h.name}{isWeekend(h.holidayDate) && <span className="ml-2 text-2xs text-stone-400">(ตรงเสาร์-อาทิตย์)</span>}</span>
               <button onClick={() => remove(h)} disabled={busy} title="ลบ" className="p-1.5 text-red-500 hover:bg-red-50 rounded disabled:opacity-50"><Trash2 className="w-4 h-4" /></button>
             </div>
           ))}
-          <div className="px-3 py-1.5 text-[11px] text-stone-400">รวม {rows.length} วัน</div>
+          <div className="px-3 py-1.5 text-2xs text-stone-400">รวม {rows.length} วัน</div>
         </div>
       )}
 

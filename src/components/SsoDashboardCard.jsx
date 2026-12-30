@@ -3,6 +3,7 @@ import { ShieldCheck, ChevronRight, AlertTriangle, CheckCircle2, Clock } from 'l
 import { MONTH_NAMES, fmtMoney } from '../lib/payroll.js';
 import { dispName } from '../lib/format.js';
 import { ssoTodos, remitDeadline, registrationFor } from '../lib/socialSecurity.js';
+import { FoldCard } from '../ui/index.jsx';
 import { sso, useSso, todayBkk } from '../lib/sso.js';
 
 // ============ กล่อง "ประกันสังคม" ในหน้าภาพรวม (เจ้าของเท่านั้น — render เฉพาะ owner ให้ hook ไม่โหลดให้คนอื่น) ============
@@ -19,6 +20,7 @@ const remitPeriod = (today) => {
 
 function SsoDashboardCard({ businesses, employees, setView }) {
   const data = useSso();
+  const [open, setOpen] = useState(false); // มือถือ: กาง/พับ
   const today = todayBkk();
   const period = remitPeriod(today);
   const dl = remitDeadline(period.year, period.month);
@@ -77,11 +79,9 @@ function SsoDashboardCard({ businesses, employees, setView }) {
   const urgent = daysLeft <= 3;
 
   return (
-    <section className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between gap-2">
-        <h2 className="font-semibold flex items-center gap-2 text-stone-800"><ShieldCheck className="w-5 h-5" />ประกันสังคม</h2>
-        <button onClick={() => setView('sso')} className="text-sm text-emerald-700 hover:text-emerald-900 flex items-center gap-0.5">เปิดหน้าประกันสังคม <ChevronRight className="w-4 h-4" /></button>
-      </div>
+    <FoldCard open={open} onToggle={() => setOpen((v) => !v)} title="ประกันสังคม" icon={ShieldCheck}
+      summary={data.loading || !rows ? 'กำลังโหลด…' : `ต้องส่ง ${fmtMoney(total)} บาท ภายใน ${dl.day} ${MONTH_NAMES[dl.month - 1]}${todos.length ? ` · ต้องทำ ${todos.length} เรื่อง` : ''}`}
+      right={<button onClick={() => setView('sso')} className="text-sm font-medium text-emerald-700 hover:text-emerald-900 flex items-center gap-0.5 whitespace-nowrap">เปิดหน้าประกันสังคม <ChevronRight className="w-4 h-4" /></button>}>
       {data.loading || !rows ? <div className="px-5 py-6 text-sm text-stone-400">กำลังโหลด…</div> : !data.ok ? <div className="px-5 py-6 text-sm text-rose-700">โหลดข้อมูลประกันสังคมไม่สำเร็จ</div> : (
         <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-stone-100">
           {/* ยอดนำส่ง */}
@@ -130,7 +130,7 @@ function SsoDashboardCard({ businesses, employees, setView }) {
           </div>
         </div>
       )}
-    </section>
+    </FoldCard>
   );
 }
 
