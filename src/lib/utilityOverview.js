@@ -128,4 +128,7 @@ function billOverview(meters, bills, files, { year = 0, month = 0, site = '', st
   };
 }
 
-export { billOverview, usualArrival };
+// ตัวกรองตอนเปิดหน้า = เดือนปัจจุบัน (เวลาไทย)
+const thisMonthFilter = (today = bkkDate()) => { const [year, month] = today.split('-').map(Number); return { year, month }; };
+
+export { billOverview, usualArrival, thisMonthFilter };

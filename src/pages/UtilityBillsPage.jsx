@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, CheckCircle2, ChevronDown, Layers, MapPin, Receipt, SlidersHorizontal, X } from 'lucide-react';
 import { MONTH_NAMES, fmtMoney } from '../lib/payroll.js';
 import { bkkDate, billKey, billTotal, meterName, shortDate } from '../lib/utilityBills.js';
-import { billOverview } from '../lib/utilityOverview.js';
+import { billOverview, thisMonthFilter } from '../lib/utilityOverview.js';
 import { utilityBills } from '../lib/utilityBillsDb.js';
 import { BillLine, BillPill, KindIcon, PaidButton, shortState } from '../components/UtilityBills.jsx';
 import { FileButton } from '../components/UtilityBillFiles.jsx';
@@ -102,7 +102,7 @@ function MonthSection({ group, open, onToggle, today, onChanged }) {
 function UtilityBillsPage() {
   const [data, setData] = useState(undefined); // undefined = กำลังโหลด · null = อ่านไม่ได้
   const [reload, setReload] = useState(0);
-  const [filter, setFilter] = useState(NO_FILTER);
+  const [filter, setFilter] = useState(() => ({ ...NO_FILTER, ...thisMonthFilter() })); // เปิดมาที่เดือนปัจจุบัน · "ล้างตัวกรอง" = ดูทุกเดือน
   const [keep, setKeep] = useState(() => new Set());
   const [toggled, setToggled] = useState({}); // 'ปี-เดือน' → กาง/พับที่ผู้ใช้กดเอง
   const [showFilter, setShowFilter] = useState(false); // มือถือ: กาง/พับตัวกรอง
