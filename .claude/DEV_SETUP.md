@@ -32,6 +32,7 @@ npm run build    # ยืนยันแล้วว่า build ผ่าน �
 - **Form reminders:** data_forms.due_day/remind · data_form_submissions.missing · notifications.user_id/resolved_at · pg_cron `form-reminders-daily` → run_form_reminders() · trigger clear_form_reminders
 - **Integration:** integration_secrets (ไม่มี policy; edge function property-feed อ่าน) → RPC employee_pool2_feed ฝั่ง maruay-property (docs/property_feed.sql) · lib/propertyFeed.js map เข้าฟอร์ม tenant_rent
 - **Commission pool 2:** commission_pool2_config (id=1: sections/rates + form_id ของฟอร์มผู้เช่า) · commission_pool2 (ต่องวด: inputs ยอดใส่เอง, bonuses, results snapshot `source: app|excel`) — ดู lib/pool2.js, pages/Pool2Page.jsx · หน้าคอมดึงยอดรายคนไปลงช่องคอม 2 ของธุรกิจหลัก
+- **Loyverse profit:** edge function loyverse-profit (Secret LOYVERSE_COMMISSION_TOKEN) → commission_pools.pos_* · pg_cron `loyverse-profit-pull` / `loyverse-profit-check` วันสุดท้ายของเดือน · docs/loyverse_profit.sql
 - **Commission settings:** commission_settings (ต่อธุรกิจ: utility = รายการสาธารณูปโภครายจ่าย/รายรับ/วิธีหัก — ดู lib/utility.js)
 - **Data forms:** data_forms, data_form_submissions (แบบฟอร์มข้อมูลประจำเดือนที่ผู้จัดการกรอก → ประกอบคิดคอม)
 - **Utility bill status:** utility_meters (มิเตอร์ → ธุรกิจ + form_id/row_key ของช่องในฟอร์ม) · utility_bills (มิเตอร์ × เดือนบิล: ยอด กำหนดจ่าย สถานะ วันที่เช็ก) — แยกจากยอดที่ใช้คิดคอม · เขียนจากหน้าเว็บผ่าน RPC set_utility_bill_paid เท่านั้น · ดู lib/utilityBills.js · หน้ารวมทุกที่ = pages/UtilityBillsPage.jsx + lib/utilityOverview.js
