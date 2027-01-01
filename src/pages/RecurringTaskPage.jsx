@@ -2,13 +2,13 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, Trash2, X, Check, Sparkles } from 'lucide-react';
 import { dispName, isActive } from '../lib/format.js';
 import { MONTH_NAMES, payMonthLabel, fmtMoney } from '../lib/payroll.js';
+import { usePayPeriod } from '../lib/period.js';
+import { PeriodPicker } from '../components/PeriodPicker.jsx';
 import { FormField, EmptyState, PageHeader } from '../ui/index.jsx';
 
 // ============ RECURRING TASK PAGE (งานเสริมประจำ) ============
 function RecurringTaskPage({ businesses, employees, activeBusinessId, canSeePay = true, ops }) {
-  const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1);
+  const { year, month, setPeriod } = usePayPeriod();
   const [tasks, setTasks] = useState([]);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -78,7 +78,6 @@ function RecurringTaskPage({ businesses, employees, activeBusinessId, canSeePay 
     if (ok) { setSavedAt(new Date().toISOString()); setCarried(false); alert('บันทึกงานเสริมประจำแล้ว — ค่าจ้างจะไปบวกเข้าช่องงานเสริมในหน้าเงินเดือนงวดเดียวกันอัตโนมัติ (เฉพาะคนที่ยังไม่ได้ทำเงินเดือน)'); }
   };
 
-  const yearOptions = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2];
 
   if (!activeBusinessId) return (
     <div className="h-full overflow-auto"><PageHeader title="งานเสริมประจำ" /><div className="p-4 md:p-8"><EmptyState icon={Sparkles} title="เลือกธุรกิจที่จะดูก่อน" description="งานเสริมประจำแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
@@ -91,12 +90,7 @@ function RecurringTaskPage({ businesses, employees, activeBusinessId, canSeePay 
       </PageHeader>
       <div className="p-4 md:p-6 space-y-4">
         <div className="flex flex-wrap items-center gap-3">
-          <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg bg-white">
-            {MONTH_NAMES.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-          </select>
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg bg-white">
-            {yearOptions.map((y) => <option key={y} value={y}>{y + 543}</option>)}
-          </select>
+          <PeriodPicker year={year} month={month} onChange={setPeriod} />
           {savedAt && <span className="text-xs text-emerald-700">บันทึกแล้ว</span>}
         </div>
 

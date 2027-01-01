@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { ClipboardList, FileText, Plus, Trash2, Check, Send, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Pencil, UserCheck, AlertCircle, Table2, CalendarRange, List, DownloadCloud, AlertTriangle, ChevronDown, Info, MessageSquare, PencilLine, Save } from 'lucide-react';
+import { ClipboardList, FileText, Plus, Trash2, Check, Send, ChevronRight, ArrowUp, ArrowDown, Pencil, UserCheck, AlertCircle, Table2, CalendarRange, List, DownloadCloud, AlertTriangle, ChevronDown, Info, MessageSquare, PencilLine, Save } from 'lucide-react';
 import { MONTH_NAMES, fmt, fmtMoney } from '../lib/payroll.js';
-import { FIELD_TYPES, COLUMN_TYPES, SOURCES, newKey, normalizeFields, isLedgerTable, answerProgress, isSubmitted, editedAfterSubmit, prevPeriod, nextPeriod, missingItems, periodLabel, LAST_DAY, formOffset, clampDueDay, formDuePeriod, formDueDate, dueRuleLabel, bigChanges, CHANGE_WARN_PCT } from '../lib/dataForms.js';
+import { FIELD_TYPES, COLUMN_TYPES, SOURCES, newKey, normalizeFields, isLedgerTable, answerProgress, isSubmitted, editedAfterSubmit, prevPeriod, missingItems, periodLabel, LAST_DAY, formOffset, clampDueDay, formDuePeriod, formDueDate, dueRuleLabel, bigChanges, CHANGE_WARN_PCT } from '../lib/dataForms.js';
+import { openingPeriod, rememberPeriod } from '../lib/period.js';
+import { PeriodPicker } from '../components/PeriodPicker.jsx';
 import { FieldInput } from '../components/DataFormFields.jsx';
 import { BillPill, PaidButton, PillBody, pillCls } from '../components/UtilityBills.jsx';
 import { BillFiles } from '../components/UtilityBillFiles.jsx';
@@ -19,10 +21,9 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
   const now = new Date();
   const myForms = useMemo(() => (forms || []).filter((f) => f.active !== false && (profile.isOwner || f.assigneeUserId === profile.id)).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)), [forms, profile]);
   const [formId, setFormId] = useState(null);
-  // เปิดมาที่ "งวดที่ต้องส่งตอนนี้" ของฟอร์ม (ตั้งต่อฟอร์ม: ข้อมูลเดือนนี้ หรือ เดือนก่อน) — เปลี่ยนฟอร์มแล้วย้ายไปงวดของฟอร์มนั้น
+  // วันที่ 1–5 หรือเลือกเดือนเองไว้ = งวดเดียวกับหน้าเงินเดือน (lib/period.js) · นอกนั้นเปิดมาที่ "งวดที่ต้องส่งตอนนี้" ของฟอร์ม (ตั้งต่อฟอร์ม: ข้อมูลเดือนนี้ หรือ เดือนก่อน) — เปลี่ยนฟอร์มแล้วย้ายไปงวดของฟอร์มนั้น
   const initialDue = formDuePeriod(myForms[0], now);
-  const [year, setYear] = useState(initialDue.year);
-  const [month, setMonth] = useState(initialDue.month);
+  const [{ year, month }, setShown] = useState(() => openingPeriod(initialDue));
   const [sub, setSub] = useState(null);       // แถว submission ของงวดนี้ (null = ยังไม่มี)
   const [prevSub, setPrevSub] = useState(null);
   const [answers, setAnswers] = useState({});
@@ -42,7 +43,7 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
   useEffect(() => {
     if (!form || form.id === formId) return;
     // ฟอร์มแรกที่โหลดมา (หรือฟอร์มเดิมถูกเอาออก) → ไปที่งวดที่ต้องส่งของฟอร์มนั้น
-    const d = formDuePeriod(form); setYear(d.year); setMonth(d.month);
+    setShown(openingPeriod(formDuePeriod(form)));
     setFormId(form.id);
   }, [form, formId]);
   // สถานะจ่ายของบิลน้ำ-ไฟ (คนละตารางกับยอดในฟอร์ม) — ฟอร์มที่ไม่มีมิเตอร์ผูกไว้จะไม่โชว์อะไร · อ่านอย่างเดียว ไม่แตะ answers
@@ -207,13 +208,13 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
 
   const changePeriod = (p) => {
     if (anyDirty && !window.confirm('มีข้อมูลที่ยังไม่ได้บันทึก — เปลี่ยนเดือนโดยไม่บันทึก?')) return;
-    setYearEdits({}); setYear(p.year); setMonth(p.month);
+    setYearEdits({}); rememberPeriod(p); setShown({ year: p.year, month: p.month });
   };
   const changeForm = (id) => {
     if (anyDirty && !window.confirm('มีข้อมูลที่ยังไม่ได้บันทึก — เปลี่ยนฟอร์มโดยไม่บันทึก?')) return;
     setYearEdits({});
     const nf = myForms.find((x) => x.id === id);
-    if (nf) { const d = formDuePeriod(nf); setYear(d.year); setMonth(d.month); }
+    if (nf) setShown(openingPeriod(formDuePeriod(nf)));
     setFormId(id);
   };
 
@@ -251,14 +252,7 @@ function MyFormsPage({ forms, profile, profiles, businesses, ops }) {
         {form && (
           <section className="bg-white rounded-2xl border border-stone-300 overflow-hidden">
             <div className="p-2.5 flex items-center gap-2 border-b border-stone-200">
-              <button type="button" onClick={() => changePeriod(prevPeriod(year, month))} className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg border border-stone-300 bg-white hover:bg-stone-50" aria-label="เดือนก่อน"><ChevronLeft className="w-5 h-5" /></button>
-              <select aria-label="เดือน" value={month} onChange={(e) => changePeriod({ year, month: Number(e.target.value) })} className="flex-1 md:flex-none min-w-0 min-h-[44px] px-3 border border-stone-300 rounded-lg bg-white font-semibold">
-                {MONTH_NAMES.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-              </select>
-              <select aria-label="ปี" value={year} onChange={(e) => changePeriod({ year: Number(e.target.value), month })} className="min-h-[44px] px-3 border border-stone-300 rounded-lg bg-white font-semibold">
-                {[now.getFullYear() + 1, now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2].map((y) => <option key={y} value={y}>{y + 543}</option>)}
-              </select>
-              <button type="button" onClick={() => changePeriod(nextPeriod(year, month))} className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg border border-stone-300 bg-white hover:bg-stone-50" aria-label="เดือนถัดไป"><ChevronRight className="w-5 h-5" /></button>
+              <PeriodPicker year={year} month={month} onChange={changePeriod} ahead={12} />
             </div>
             <div className="p-4 flex flex-wrap items-center gap-x-5 gap-y-3">
               <Ring icon={PencilLine} value={loading ? null : progress.filled} total={progress.total} label="ช่อง" />

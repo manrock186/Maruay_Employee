@@ -6,6 +6,8 @@ import { monthlyHolidayQuota, holidayQuotaHint, isCalendarScheme } from '../lib/
 import { useIsMobile, useDragReorder, dragClass, rowDragClass, cellDropClass } from '../lib/hooks.js';
 import { NO_DEPT, employeeDepartment } from '../lib/order.js';
 import { MONTH_NAMES, payMonthLabel, fmtMoney, fmt, computePayroll, buildPayrollDraft } from '../lib/payroll.js';
+import { usePayPeriod } from '../lib/period.js';
+import { PeriodPicker } from '../components/PeriodPicker.jsx';
 import { ssoForPayroll, ssoHint, ssoManaged } from '../lib/socialSecurity.js';
 import { useSso, sso } from '../lib/sso.js';
 import { roomRentMapFromPool, roomFeeDiffers, recurringTaskMapFromPool, missingRecurringTasks, advanceMapFromPool } from '../lib/pools.js';
@@ -34,9 +36,7 @@ const GUEST_GROUP_NAME = 'ต่างธุรกิจ — รับเงิ�
 const takenOrQuota = (taken, quota) => ((taken === '' || taken == null) ? Math.max(0, Number(quota) || 0) : Math.max(0, Number(taken) || 0));
 
 function PayrollPage({ businesses, positions, employees, activeBusinessId, canReorder, deptOrder, publicHolidays = [], dormBusinessId = null, ops }) {
-  const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1); // 1-12
+  const { year, month, setPeriod } = usePayPeriod();
   const [payrolls, setPayrolls] = useState([]);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -222,7 +222,6 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
 
   const bizName = businesses.find((b) => b.id === activeBusinessId)?.name;
   const business = businesses.find((b) => b.id === activeBusinessId);
-  const yearOptions = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2];
 
   // พิมพ์รายงานรวม: ทุกคนในธุรกิจ (คนยังไม่ทำขึ้นว่าง)
   // แถวสำหรับพิมพ์ — ใช้ลำดับ/การจัดกลุ่มเดียวกับที่เห็นบนหน้าจอ (listRows) ไม่ใช่ลำดับพนักงานรวม
@@ -316,12 +315,7 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
             <div className="text-right ml-auto"><div className="text-xs text-stone-600">จ่ายรวม</div><div className="text-2xl font-bold tabular-nums whitespace-nowrap text-stone-900">{fmtMoney(totalNet)}</div></div>
           </div>
           <div className="p-2.5 border-t border-stone-200 flex flex-wrap items-center gap-2">
-            <select aria-label="เดือน" value={month} onChange={(e) => setMonth(Number(e.target.value))} className="flex-1 md:flex-none min-h-[44px] px-3 border border-stone-300 rounded-lg bg-white font-semibold">
-              {MONTH_NAMES.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-            </select>
-            <select aria-label="ปี" value={year} onChange={(e) => setYear(Number(e.target.value))} className="min-h-[44px] px-3 border border-stone-300 rounded-lg bg-white font-semibold">
-              {yearOptions.map((y) => <option key={y} value={y}>{y + 543}</option>)}
-            </select>
+            <PeriodPicker year={year} month={month} onChange={setPeriod} confirmLeave={() => !dirtyRef.current || window.confirm('มีข้อมูลที่ยังไม่ได้บันทึก — เปลี่ยนเดือนโดยไม่บันทึก?')} />
             {/* สลับโหมด */}
             <div role="group" aria-label="โหมดทำเงินเดือน" className="basis-full md:basis-auto inline-flex rounded-lg border border-stone-300 overflow-hidden">
               {[['quick', 'กรอกเร็ว', Calculator], ['list', 'รายคน', List]].map(([id, label, Icon]) => (

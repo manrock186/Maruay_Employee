@@ -12,6 +12,7 @@ export function setupWindow(width) {
     const max = /max-width:\s*([\d.]+)px/.exec(q); const min = /min-width:\s*([\d.]+)px/.exec(q);
     return { matches: (!max || width <= +max[1]) && (!min || width >= +min[1]) && !/reduced|dark/.test(q), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} };
   };
+  window.sessionStorage.clear(); // เปิดใหม่ทุกรอบ ไม่ให้งวดเดือนที่เลือกไว้ติดไปรอบถัดไป
   window.scrollTo = () => {}; window.HTMLElement.prototype.scrollIntoView = () => {};
   window.alert = () => {}; window.confirm = () => false; window.prompt = () => null;
   const Observer = class { observe() {} disconnect() {} unobserve() {} };
