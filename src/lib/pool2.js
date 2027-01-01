@@ -99,4 +99,10 @@ function pool2Changed(savedPersons, livePersons) {
   return [...ids].filter((id) => Math.abs((Number(savedPersons?.[id]?.total) || 0) - (Number(livePersons?.[id]?.total) || 0)) >= 0.005);
 }
 
-export { KINDS as POOL2_KINDS, computePool2, snapshotOf, periodStr, rateActive, activeRates, personOrder, pool2Changed, thresholdFor, sortSteps };
+// คอมก้อนที่ 2 ของคนหนึ่ง จ่ายที่ธุรกิจไหน (ที่เดียวเสมอ กันจ่ายซ้ำ)
+// ปกติ = ธุรกิจหลัก · ตั้งแต่งวด ธ.ค. 2569: คนที่อยู่ตลาดมารวยด้วย (ธุรกิจเพิ่มเติม) จ่ายที่ตลาดมารวย รวมกับก้อนที่ 1 · งวดก่อนหน้าคงเดิม
+const POOL2_MARKET_ID = 'fa96ec25-ec1c-4901-b887-19c3d02de75d';
+const POOL2_MARKET_FROM = '2026-12';
+const pool2PayBusiness = (emp, period) => (periodStr(period) >= POOL2_MARKET_FROM && (emp.additionalBusinessIds || []).includes(POOL2_MARKET_ID) ? POOL2_MARKET_ID : emp.businessId);
+
+export { KINDS as POOL2_KINDS, POOL2_MARKET_ID, pool2PayBusiness, computePool2, snapshotOf, periodStr, rateActive, activeRates, personOrder, pool2Changed, thresholdFor, sortSteps };

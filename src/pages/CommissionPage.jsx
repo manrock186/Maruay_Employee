@@ -10,7 +10,7 @@ import { normalizeFields, numericSummary, latestNumericSummary, isLedgerTable, i
 import { AnswersView, groupTone } from '../components/DataFormFields.jsx';
 import { UtilityPanel } from '../components/UtilityPanel.jsx';
 import { computeUtility, utilityFormIds } from '../lib/utility.js';
-import { computePool2, pool2Changed, rateActive } from '../lib/pool2.js';
+import { computePool2, pool2Changed, rateActive, pool2PayBusiness } from '../lib/pool2.js';
 import { FormField, EmptyState, PageHeader, PageToolbar } from '../ui/index.jsx';
 
 // ============ COMMISSION PAGE (คอมมิชชั่น) ============
@@ -48,8 +48,8 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
   const fileRef = useRef(null);
 
   const business = businesses.find((b) => b.id === activeBusinessId);
-  // + คนที่ลาออกแล้วแต่ยังมีคอมก้อนที่ 2 งวดนี้ (เดือนสุดท้าย) ที่ธุรกิจหลักนี้ — ไม่งั้นยอดเดือนสุดท้ายหาย
-  const bizEmployees = useMemo(() => employees.filter((e) => (isActive(e) || (e.businessId === activeBusinessId && Number(pool2Row?.results?.persons?.[e.id]?.total))) && (e.businessId === activeBusinessId || (e.additionalBusinessIds || []).includes(activeBusinessId))), [employees, activeBusinessId, pool2Row]);
+  // + คนที่ลาออกแล้วแต่ยังมีคอมก้อนที่ 2 งวดนี้ (เดือนสุดท้าย) ที่จ่ายที่ธุรกิจนี้ — ไม่งั้นยอดเดือนสุดท้ายหาย
+  const bizEmployees = useMemo(() => employees.filter((e) => (isActive(e) || (pool2PayBusiness(e, { year, month }) === activeBusinessId && Number(pool2Row?.results?.persons?.[e.id]?.total))) && (e.businessId === activeBusinessId || (e.additionalBusinessIds || []).includes(activeBusinessId))), [employees, activeBusinessId, pool2Row, year, month]);
 
   // หยุดเกินสิทธิของงวดนี้จากแถวเงินเดือน (ถ้าทำเงินเดือนแล้ว) — ไม่ต้องกรอกซ้ำ
   const loadPayrollExcess = async () => {
@@ -233,7 +233,8 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
   // null = ไม่มียอดก้อนที่ 2 ที่บันทึกไว้ → กรอกเอง · { here: true, amount } = ลงที่ธุรกิจนี้ · { here: false } = ไปลงหน้าคอมของธุรกิจหลัก
   const pool2Of = (e) => {
     if (!p2Saved || !p2Ids.has(e.id)) return null;
-    if (e.businessId !== activeBusinessId) return { here: false, biz: businesses.find((b) => b.id === e.businessId)?.name || 'ธุรกิจหลัก' };
+    const payBiz = pool2PayBusiness(e, { year, month });
+    if (payBiz !== activeBusinessId) return { here: false, biz: businesses.find((b) => b.id === payBiz)?.name || 'ธุรกิจหลัก' };
     return { here: true, amount: Number(p2Saved[e.id]?.total) || 0 };
   };
   const amount2Of = (e) => { const p = pool2Of(e); return p ? (p.here ? p.amount : 0) : entries[e.id]?.amount2; };
@@ -260,7 +261,7 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
     rows: bizEmployees.map((e) => (isActive(e)
       ? { id: e.id, dept: deptOf(e), pct: entries[e.id]?.pct, amount: entries[e.id]?.amount, amount2: amount2Of(e), excessDays: excessFor(e.id) }
       : { id: e.id, dept: deptOf(e), pct: 0, amount: null, amount2: amount2Of(e), excessDays: excessFor(e.id), noShare: true })),
-  }), [bizEmployees, entries, poolValue, payrollExcess, positions, activeBusinessId, p2Saved, p2Ids]);
+  }), [bizEmployees, entries, poolValue, payrollExcess, positions, activeBusinessId, p2Saved, p2Ids, year, month]);
   const calcById = useMemo(() => { const m = {}; calc.rows.forEach((r) => { m[r.id] = r; }); return m; }, [calc]);
 
   // จัดกลุ่มตามแผนก (ลำดับตาม employees ที่เรียงมาแล้ว)
@@ -607,9 +608,9 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
               <>
                 <p className="text-xs text-stone-600">
                   {pool2Row?.results?.source === 'excel' ? 'ยอดจาก Excel (นำเข้า)' : <>บันทึกที่หน้าคอมก้อนที่ 2 เมื่อ {fmt(pool2Row?.updatedAt)}</>} — ลงช่อง <b className="text-sky-800">คอม 2</b> ให้อัตโนมัติ
-                  {mine.length > 0 ? <> {mine.length} คน รวม <b className="text-sky-800">{fmtMoney(mine.reduce((t, x) => t + x.p.amount, 0))} ฿</b></> : ' (ไม่มีคนที่ธุรกิจหลักคือธุรกิจนี้)'}
+                  {mine.length > 0 ? <> {mine.length} คน รวม <b className="text-sky-800">{fmtMoney(mine.reduce((t, x) => t + x.p.amount, 0))} ฿</b></> : ' (ไม่มีคนที่จ่ายที่ธุรกิจนี้)'}
                 </p>
-                {elsewhere.length > 0 && <p className="text-2xs text-stone-500">{elsewhere.map((x) => `${dispName(x.e)} → หน้า ${x.p.biz}`).join(' · ')} (คอมก้อนที่ 2 ไปขึ้นที่ธุรกิจหลัก ไม่นับซ้ำที่นี่)</p>}
+                {elsewhere.length > 0 && <p className="text-2xs text-stone-500">{elsewhere.map((x) => `${dispName(x.e)} → หน้า ${x.p.biz}`).join(' · ')} (คอมก้อนที่ 2 จ่ายที่ธุรกิจนั้น ไม่นับซ้ำที่นี่)</p>}
                 {savedAt && mine.some((x) => Math.abs((saved2[x.e.id] || 0) - x.p.amount) >= 0.005) && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0" />ยอดก้อนที่ 2 เปลี่ยนหลังบันทึกคอมงวดนี้ — กด "บันทึกคอม" อีกครั้ง ยอดในเงินเดือนจะได้ตรง</p>}
                 {p2Stale.length > 0 && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0" />ข้อมูลก้อนที่ 2 เปลี่ยนหลังบันทึก — เปิดหน้าคอมก้อนที่ 2 แล้วกดบันทึกใหม่ก่อน ยอดที่นี่จะได้ตรง</p>}
               </>
