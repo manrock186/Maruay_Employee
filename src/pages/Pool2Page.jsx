@@ -104,7 +104,7 @@ function Pool2Page({ businesses, employees, dataForms = [], profiles = [], profi
       if (!r) return;
       setRow(r); setBonuses(cleanBonuses);
       setHistory(await ops.pool2.list());
-      alert('บันทึกคอมก้อนที่ 2 แล้ว\nยอดรายคนจะไปขึ้นช่อง "คอม 2" ในหน้าคอมมิชชั่นของธุรกิจหลักของแต่ละคน (เปิดหน้าคอมแล้วกด "บันทึกคอม" ของธุรกิจนั้นด้วย)');
+      alert('บันทึกคอมก้อนที่ 2 แล้ว\nยอดรายคนจะไปขึ้นช่อง "คอม 2" ในหน้าคอมมิชชั่นของธุรกิจที่จ่ายแต่ละคน (เปิดหน้าคอมแล้วกด "บันทึกคอม" ของธุรกิจนั้นด้วย)');
     } finally { setSaving(false); }
   };
 
