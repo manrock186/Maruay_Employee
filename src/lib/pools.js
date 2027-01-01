@@ -33,6 +33,14 @@ function roomRentMapFromPool(pool) {
   Object.keys(m).forEach((k) => { m[k] = Math.round(m[k] * 100) / 100; });
   return m;
 }
+// ธุรกิจที่พนักงานจ่ายค่าห้องหอพักกับผู้รับผิดชอบของเขาเอง ไม่หักในเงินเดือนตลาดมารวย
+const DORM_SELF_PAY_BUSINESS_IDS = ['7223f5a3-f7c1-4fe6-8187-5de815e29f4d']; // ฟอเรสอพาร์ทเมนท์ + มารวยมอลล์ (ในแอปอยู่ใต้ฟอเรส)
+function withoutSelfPayDorm(map, employees) {
+  const skip = new Set((employees || []).filter((e) => DORM_SELF_PAY_BUSINESS_IDS.includes(e.businessId)).map((e) => e.id));
+  return Object.fromEntries(Object.entries(map || {}).filter(([id]) => !skip.has(id)));
+}
+// แถวเงินเดือนที่ไม่มีตัวเลขอะไรเลย — คนต่างธุรกิจที่เหลือแต่แถวเปล่าไม่ต้องขึ้นในตาราง/รายงาน
+const isEmptyPayroll = (p, items) => !['baseSalary', 'commission', 'roomFee', 'socialSecurity', 'paidViaCompany', 'lateDeduction'].some((k) => Number(p?.[k])) && !(items || []).some((i) => Number(i.amount));
 // ค่าห้องในแถวเงินเดือนไม่ตรงกับหน้าค่าห้องงวดนั้น (เทียบระดับสตางค์) · poolAmt null/undefined = คนนี้ไม่อยู่ในหน้าค่าห้อง → ไม่เทียบ
 // เกิดเมื่อแถวเงินเดือนถูกสร้างก่อนตั้ง/แก้มิเตอร์ในหน้าค่าห้อง (ค่าห้องเติมให้เฉพาะตอนสร้างแถวใหม่)
 function roomFeeDiffers(poolAmt, current) {
@@ -122,6 +130,9 @@ function fillAdvance(items, poolAmt, label = 'เบิกล่วงหน้�
 }
 
 export {
+  DORM_SELF_PAY_BUSINESS_IDS,
+  withoutSelfPayDorm,
+  isEmptyPayroll,
   advanceDiff,
   fillAdvance,
   commissionPoolValue,

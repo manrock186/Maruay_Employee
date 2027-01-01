@@ -10,7 +10,7 @@ import { usePayPeriod } from '../lib/period.js';
 import { PeriodPicker } from '../components/PeriodPicker.jsx';
 import { ssoForPayroll, ssoHint, ssoManaged } from '../lib/socialSecurity.js';
 import { useSso, sso } from '../lib/sso.js';
-import { roomRentMapFromPool, roomFeeDiffers, recurringTaskMapFromPool, missingRecurringTasks, advanceMapFromPool, advanceDiff, fillAdvance } from '../lib/pools.js';
+import { roomRentMapFromPool, roomFeeDiffers, recurringTaskMapFromPool, missingRecurringTasks, advanceMapFromPool, advanceDiff, fillAdvance, withoutSelfPayDorm, isEmptyPayroll } from '../lib/pools.js';
 import { commissionEntryTotal } from '../lib/commission.js';
 import { printPayslip, printPayslips, printPayrollRegister } from '../lib/print.js';
 import { isProbationPeriod, probationCycle, effectiveBaseSalary, daysInMonth, prorationFactor, payrollBaseSalary } from '../lib/probation.js';
@@ -107,7 +107,7 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
   // หอพักพนักงานเป็นของธุรกิจเดียว (app_settings) → ค่าห้องหักเฉพาะในเงินเดือนธุรกิจนั้น
   // ธุรกิจอื่นไม่หัก (คนของเขาที่พักหอ ไปขึ้นในกลุ่ม "ต่างธุรกิจ" ของธุรกิจเจ้าของหอแทน) · ยังไม่ตั้งเจ้าของ = หักทุกธุรกิจแบบเดิม
   const isDormBiz = !dormBusinessId || dormBusinessId === activeBusinessId;
-  const roomRentMap = useMemo(() => (isDormBiz ? roomRentMapFromPool(roomRentPool) : {}), [roomRentPool, isDormBiz]);
+  const roomRentMap = useMemo(() => (isDormBiz ? withoutSelfPayDorm(roomRentMapFromPool(roomRentPool), employees) : {}), [roomRentPool, isDormBiz, employees]);
   const recurringTaskMap = useMemo(() => recurringTaskMapFromPool(recurringTaskPool), [recurringTaskPool]);
   const advanceMap = useMemo(() => advanceMapFromPool(advancePool), [advancePool]);
 
@@ -122,7 +122,7 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
     const ids = new Set([
       ...Object.entries(recurringTaskMap || {}).filter(([, its]) => (its || []).some((it) => Number(it.amount))).map(([id]) => id),
       ...Object.entries(roomRentMap || {}).filter(([, amt]) => Number(amt) > 0).map(([id]) => id),
-      ...payrolls.map((p) => p.employeeId),
+      ...payrolls.filter((p) => !isEmptyPayroll(p, itemsByPayroll[p.id])).map((p) => p.employeeId),
       ...manualGuestIds,
     ]);
     return [...ids]
@@ -130,7 +130,7 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
       .map((id) => employees.find((e) => e.id === id))
       .filter((e) => e && (isActive(e) || payrollEmpIds.has(e.id)))
       .sort((a, b) => String(a.employeeNumber || '').localeCompare(String(b.employeeNumber || '')));
-  }, [activeBusinessId, recurringTaskMap, roomRentMap, payrolls, manualGuestIds, bizEmpIdSet, employees, payrollEmpIds]);
+  }, [activeBusinessId, recurringTaskMap, roomRentMap, payrolls, itemsByPayroll, manualGuestIds, bizEmpIdSet, employees, payrollEmpIds]);
   const guestIds = useMemo(() => new Set(guestEmployees.map((e) => e.id)), [guestEmployees]);
   const allEmployees = useMemo(() => [...bizEmployees, ...guestEmployees], [bizEmployees, guestEmployees]);
   const homeOf = useCallback((emp) => businesses.find((b) => b.id === emp?.businessId)?.name || '', [businesses]);
