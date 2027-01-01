@@ -69,7 +69,6 @@ export default function App() {
   const [dataLoading, setDataLoading] = useState(false);
 
   const [view, setView] = useState('dashboard');
-  const [pool2Period, setPool2Period] = useState(null); // งวดที่ส่งจากหน้าคอม → เปิดหน้าคอมก้อนที่ 2 ที่งวดเดียวกัน
   const [businesses, setBusinesses] = useState([]);
   const [zonesRaw, setZones] = useState([]);
   const [positions, setPositions] = useState([]);
@@ -1265,7 +1264,7 @@ export default function App() {
             activeBusinessId={activeBusinessId}
             dataForms={dataForms}
             profiles={profiles}
-            onOpenPool2={(y, m) => { setPool2Period(y && m ? { year: y, month: m } : null); setView('pool2'); }}
+            onOpenPool2={() => setView('pool2')}
             ops={ops}
           />
         )}
@@ -1276,7 +1275,6 @@ export default function App() {
             dataForms={dataForms}
             profiles={profiles}
             profile={profile}
-            initialPeriod={pool2Period}
             onOpenForms={profile.isOwner || myForms.length > 0 ? () => setView('myforms') : null}
             ops={ops}
           />

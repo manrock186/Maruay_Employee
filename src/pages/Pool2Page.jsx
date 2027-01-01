@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Check, Layers, Settings2, Plus, Trash2, ChevronDown, ChevronUp, ClipboardList, AlertTriangle, History, Gift, TrendingUp, TrendingDown } from 'lucide-react';
 import { dispName } from '../lib/format.js';
 import { MONTH_NAMES, fmtMoney, fmt } from '../lib/payroll.js';
+import { usePayPeriod } from '../lib/period.js';
+import { PeriodPicker } from '../components/PeriodPicker.jsx';
 import { isSubmitted, editedAfterSubmit, periodLabel } from '../lib/dataForms.js';
 import { POOL2_KINDS, computePool2, snapshotOf, personOrder, pool2Changed, rateActive, sortSteps } from '../lib/pool2.js';
 import { MoneyInput } from '../components/DataFormFields.jsx';
@@ -12,11 +14,9 @@ import { EmptyState, PageHeader, PageToolbar, Modal } from '../ui/index.jsx';
 // ข้อมูลรายเดือน: ฟอร์ม "ผู้เช่าเข้า-ออก…" ที่ผู้จัดการกรอก (รายได้แต่ละส่วน + ห้องเข้า/ออก) + ยอดที่เจ้าของใส่เอง (% ผลกำไรฟอเรส+มอลล์) + คอมพิเศษรายคน
 // กด "บันทึก" = เก็บผลรายคนของงวด (results) → หน้าคอมมิชชั่นของธุรกิจหลักของแต่ละคนดึงไปใส่ช่อง "คอม 2" ให้เอง
 // งวดที่นำเข้าจาก Excel (results.source = 'excel') โชว์ยอดจาก Excel เป็นหลัก + ผลคำนวณด้วยเรทปัจจุบันไว้เทียบ
-function Pool2Page({ businesses, employees, dataForms = [], profiles = [], profile, initialPeriod, onOpenForms, ops }) {
-  const now = new Date();
-  // เปิดจากหน้าคอม → ใช้งวดเดียวกับหน้าคอม (กันบันทึกผิดเดือน)
-  const [year, setYear] = useState(initialPeriod?.year || now.getFullYear());
-  const [month, setMonth] = useState(initialPeriod?.month || now.getMonth() + 1);
+function Pool2Page({ businesses, employees, dataForms = [], profiles = [], profile, onOpenForms, ops }) {
+  // งวดเดียวกับหน้าคอมและหน้าเงินเดือน (กันบันทึกผิดเดือน)
+  const { year, month, setPeriod } = usePayPeriod();
   const [config, setConfig] = useState(null);       // { sections, formId }
   const [cfgLoaded, setCfgLoaded] = useState(false);
   const [sub, setSub] = useState(null);             // ข้อมูลฟอร์มผู้จัดการของงวด
@@ -108,7 +108,6 @@ function Pool2Page({ businesses, employees, dataForms = [], profiles = [], profi
     } finally { setSaving(false); }
   };
 
-  const yearOptions = [now.getFullYear() + 1, now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2];
   if (cfgLoaded && !config) return (
     <div className="h-full overflow-auto"><PageHeader title="คอมก้อนที่ 2" /><div className="p-4 md:p-8"><EmptyState icon={Layers} title="ยังไม่มีการตั้งค่าคอมก้อนที่ 2" description="หรือบัญชีนี้ไม่มีสิทธิ์ดู" /></div></div>
   );
@@ -128,12 +127,7 @@ function Pool2Page({ businesses, employees, dataForms = [], profiles = [], profi
           {dirty && !saving && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-white" title="มีการแก้ไขที่ยังไม่บันทึก" />}
         </button>
       </>}>
-        <select value={month} disabled={saving} onChange={(e) => setMonth(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg bg-white text-sm">
-          {MONTH_NAMES.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-        </select>
-        <select value={year} disabled={saving} onChange={(e) => setYear(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg bg-white text-sm">
-          {yearOptions.map((y) => <option key={y} value={y}>{y + 543}</option>)}
-        </select>
+        <PeriodPicker year={year} month={month} onChange={setPeriod} disabled={saving} ahead={12} confirmLeave={() => !dirty || window.confirm('มีข้อมูลที่ยังไม่ได้บันทึก — เปลี่ยนเดือนโดยไม่บันทึก?')} />
         {loading ? <span className="text-xs text-stone-400">กำลังโหลด...</span>
           : dirty ? <span className="text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-800">แก้ไขแล้ว ยังไม่บันทึก</span>
           : row ? <span className={`text-xs px-2 py-0.5 rounded ${isExcel ? 'bg-violet-100 text-violet-800' : 'bg-emerald-50 text-emerald-800'}`}>{isExcel ? 'นำเข้าจาก Excel' : `บันทึกแล้ว ${fmt(row.updatedAt)}`}</span>
@@ -308,7 +302,7 @@ function Pool2Page({ businesses, employees, dataForms = [], profiles = [], profi
                 {histShown.map((h) => {
                   const cur = h.periodYear === year && h.periodMonth === month;
                   return (
-                    <tr key={`${h.periodYear}-${h.periodMonth}`} onClick={() => { setYear(h.periodYear); setMonth(h.periodMonth); }} className={`border-b border-stone-50 cursor-pointer hover:bg-stone-50 ${cur ? 'bg-emerald-50' : ''}`}>
+                    <tr key={`${h.periodYear}-${h.periodMonth}`} onClick={() => { setPeriod({ year: h.periodYear, month: h.periodMonth }); }} className={`border-b border-stone-50 cursor-pointer hover:bg-stone-50 ${cur ? 'bg-emerald-50' : ''}`}>
                       <td className={`py-1.5 px-2 whitespace-nowrap sticky left-0 ${cur ? 'bg-emerald-50' : 'bg-white'}`}>{periodLabel({ year: h.periodYear, month: h.periodMonth })}{h.results?.source === 'excel' && <span className="ml-1 text-2xs px-1 rounded bg-violet-100 text-violet-800">Excel</span>}</td>
                       {histPeople.map((id) => { const t = h.results?.persons?.[id]?.total; return <td key={id} className={`py-1.5 px-2 text-right tabular-nums ${t < 0 ? 'text-red-600' : 'text-stone-700'}`}>{t != null ? fmtMoney(t) : <span className="text-stone-300">—</span>}</td>; })}
                       <td className="py-1.5 px-2 text-right tabular-nums font-semibold">{fmtMoney(h.results?.totals?.total)}</td>

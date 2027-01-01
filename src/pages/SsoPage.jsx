@@ -3,6 +3,8 @@ import { Shield, Download, AlertCircle, CheckCircle2, Settings, Plus, Hospital, 
 import { useSso, sso, todayBkk } from '../lib/sso.js';
 import { registrationFor, ssoManaged, ssoForPayroll, ssoTodos, isHospitalChangeSeason, remitDeadline, toCsv, maskNationalId } from '../lib/socialSecurity.js';
 import { MONTH_NAMES, fmtMoney } from '../lib/payroll.js';
+import { usePayPeriod, currentPeriod, shiftPeriod } from '../lib/period.js';
+import { PeriodPicker } from '../components/PeriodPicker.jsx';
 import { dispName } from '../lib/format.js';
 import { PageHeader, EmptyState, PageLoading } from '../ui/index.jsx';
 import { SSO_STATUS } from '../components/SsoPanel.jsx';
@@ -16,10 +18,8 @@ const thMonth = (y, m) => `${MONTH_NAMES[m - 1]} ${y + 543}`;
 
 function SsoPage({ businesses, employees, activeBusinessId, profile, ops }) {
   const isOwner = profile.isOwner;
-  const now = new Date();
   // ค่าเริ่มต้น = งวดเดือนที่แล้ว (เงินเดือนเดือนก่อนเพิ่งจ่าย → ต้องส่งเงินสมทบ)
-  const [year, setYear] = useState(now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() === 0 ? 12 : now.getMonth());
+  const { year, month, setPeriod } = usePayPeriod(shiftPeriod(currentPeriod(), -1));
   const [tab, setTab] = useState('report');
   const ssoData = useSso();
   const business = businesses.find((b) => b.id === activeBusinessId);
@@ -93,7 +93,6 @@ function SsoPage({ businesses, employees, activeBusinessId, profile, ops }) {
 
   if (ssoData.loading) return <PageLoading />;
 
-  const yearOptions = [now.getFullYear() + 1, now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2];
   const TABS = [['report', 'รายงานรายเดือน', FileText], ['todo', `ต้องทำ${todos.length ? ` (${todos.length})` : ''}`, ListChecks], ...(isOwner ? [['settings', 'ตั้งค่า', Settings]] : [])];
 
   return (
@@ -115,12 +114,7 @@ function SsoPage({ businesses, employees, activeBusinessId, profile, ops }) {
         ) : (
           <div className="space-y-3">
             <div className="flex items-center gap-2 flex-wrap">
-              <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white">
-                {MONTH_NAMES.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
-              </select>
-              <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white">
-                {yearOptions.map((y) => <option key={y} value={y}>{y + 543}</option>)}
-              </select>
+              <PeriodPicker year={year} month={month} onChange={setPeriod} />
               <div className="flex-1" />
               <button onClick={exportCsv} disabled={!rows.length} className="flex items-center gap-1.5 px-3 py-2 bg-emerald-900 hover:bg-emerald-800 disabled:opacity-40 text-white rounded-lg text-sm"><Download className="w-4 h-4" />ส่งออก CSV (ให้สำนักงานบัญชี)</button>
             </div>

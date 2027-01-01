@@ -2,13 +2,13 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, Trash2, Banknote, Check } from 'lucide-react';
 import { dispName, isActive } from '../lib/format.js';
 import { MONTH_NAMES, payMonthLabel, fmtMoney } from '../lib/payroll.js';
+import { usePayPeriod, samePeriod, currentPeriod } from '../lib/period.js';
+import { PeriodPicker } from '../components/PeriodPicker.jsx';
 import { FormField, EmptyState, PageHeader } from '../ui/index.jsx';
 
 // ============ ADVANCE PAGE (เบิกเงินระหว่างเดือน) ============
 function AdvancePage({ businesses, employees, activeBusinessId, ops }) {
-  const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1);
+  const { year, month, setPeriod } = usePayPeriod();
   const [entries, setEntries] = useState([]);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -55,7 +55,6 @@ function AdvancePage({ businesses, employees, activeBusinessId, ops }) {
     if (ok) { setSavedAt(new Date().toISOString()); alert('บันทึกการเบิกแล้ว — ยอดเบิกรวมของแต่ละคนจะไปขึ้นช่อง "เบิก" ในหน้าเงินเดือนงวดเดียวกันอัตโนมัติ (เฉพาะคนที่ยังไม่ได้ทำเงินเดือน)'); }
   };
 
-  const yearOptions = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2];
 
   if (!activeBusinessId) return (
     <div className="h-full overflow-auto"><PageHeader title="เบิกเงิน" /><div className="p-4 md:p-8"><EmptyState icon={Banknote} title="เลือกธุรกิจที่จะดูก่อน" description="การเบิกเงินแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
@@ -68,14 +67,13 @@ function AdvancePage({ businesses, employees, activeBusinessId, ops }) {
       </PageHeader>
       <div className="p-4 md:p-6 space-y-4">
         <div className="flex flex-wrap items-center gap-3">
-          <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg bg-white">
-            {MONTH_NAMES.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-          </select>
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg bg-white">
-            {yearOptions.map((y) => <option key={y} value={y}>{y + 543}</option>)}
-          </select>
+          <PeriodPicker year={year} month={month} onChange={setPeriod} />
           {savedAt && <span className="text-xs text-emerald-700">บันทึกแล้ว</span>}
         </div>
+
+        {!samePeriod({ year, month }, currentPeriod()) && (
+          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">รายการที่กรอกจะหักในงวด <b>{MONTH_NAMES[month - 1]} {year + 543}</b> — ถ้าเป็นการเบิกของเดือนนี้ กด “เดือนนี้” ก่อน</p>
+        )}
 
         <p className="text-sm text-stone-500">บันทึกการเบิกเงินระหว่างเดือนของพนักงาน (ใครเบิกเท่าไหร่ วันไหน) — ยอดเบิกรวมของแต่ละคนจะไปหักในช่อง "เบิก" ของเงินเดือนงวดนี้อัตโนมัติ</p>
 

@@ -3,6 +3,8 @@ import { Users, Plus, Trash2, Banknote, Check, Percent, Upload, ClipboardPaste, 
 import { dispName, isActive } from '../lib/format.js';
 import { NO_DEPT, employeeDepartment } from '../lib/order.js';
 import { MONTH_NAMES, payMonthLabel, fmtMoney, fmt, holidayBalance } from '../lib/payroll.js';
+import { usePayPeriod } from '../lib/period.js';
+import { PeriodPicker } from '../components/PeriodPicker.jsx';
 import { parseLoyverseText, computeCommission } from '../lib/commission.js';
 import { normalizeFields, numericSummary, latestNumericSummary, isLedgerTable, isSubmitted, editedAfterSubmit, periodKey, periodLabel } from '../lib/dataForms.js';
 import { AnswersView, groupTone } from '../components/DataFormFields.jsx';
@@ -18,9 +20,7 @@ import { FormField, EmptyState, PageHeader, PageToolbar } from '../ui/index.jsx'
 // ข้อมูลจากผู้จัดการ (แบบฟอร์มข้อมูลประจำเดือน) โชว์ในก้อนที่ 1 — กดใส่ตัวเลขเป็นรายการหักได้เลย ไม่ต้องพิมพ์ซ้ำ
 function CommissionPage({ businesses, employees, positions, activeBusinessId, dataForms = [], profiles = [], onOpenPool2, ops }) {
   const [saved2, setSaved2] = useState({}); // empId -> คอม 2 ที่บันทึกไว้ในพูลคอมงวดนี้ (เทียบว่าก้อนที่ 2 เปลี่ยนหลังบันทึกคอมไหม)
-  const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1);
+  const { year, month, setPeriod } = usePayPeriod();
   const [posProfit, setPosProfit] = useState('');
   const [posItems, setPosItems] = useState([]);      // รายการสินค้าจากไฟล์ Loyverse (เก็บไว้ดูย้อนหลัง)
   const [posImport, setPosImport] = useState(null);  // { fileName, importedAt, rows, net, cost, profit }
@@ -390,7 +390,6 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
     } finally { setSaving(false); }
   };
 
-  const yearOptions = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2];
 
   if (!activeBusinessId) return (
     <div className="h-full overflow-auto"><PageHeader title="คอมมิชชั่น" /><div className="p-4 md:p-8"><EmptyState icon={Percent} title="เลือกธุรกิจที่จะดูก่อน" description="คอมมิชชั่นคิดแยกตามธุรกิจ — เลือกธุรกิจก่อน" /></div></div>
@@ -406,12 +405,7 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
       <PageToolbar actions={
         <button onClick={save} disabled={saving || loading} className="flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 disabled:opacity-50 text-white rounded-lg text-sm font-medium"><Check className="w-4 h-4" />{saving ? 'กำลังบันทึก...' : 'บันทึกคอม'}</button>
       }>
-        <select value={month} disabled={saving} onChange={(e) => setMonth(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg bg-white text-sm disabled:bg-stone-100">
-          {MONTH_NAMES.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-        </select>
-        <select value={year} disabled={saving} onChange={(e) => setYear(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg bg-white text-sm disabled:bg-stone-100">
-          {yearOptions.map((y) => <option key={y} value={y}>{y + 543}</option>)}
-        </select>
+        <PeriodPicker year={year} month={month} onChange={setPeriod} disabled={saving} />
         {loading ? <span className="text-xs text-stone-400">กำลังโหลด...</span>
           : savedAt ? <span className="text-xs px-2 py-0.5 rounded bg-emerald-50 text-emerald-800">บันทึกแล้ว {fmt(savedAt)}</span>
           : <span className="text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-800">ยังไม่ได้บันทึกงวดนี้</span>}
@@ -603,7 +597,7 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
         {/* ก้อนที่ 2 — มาจากหน้า "คอมก้อนที่ 2" */}
         <div className="bg-white border border-stone-200 rounded-xl p-4 space-y-2">
           <div className="flex items-center gap-2 flex-wrap"><Banknote className="w-4 h-4 text-sky-700" /><h3 className="text-sm font-medium text-stone-800">ก้อนที่ 2 — คอมจากค่าเช่า / ร้านค้า</h3>
-            {onOpenPool2 && <button onClick={() => onOpenPool2(year, month)} className="ml-auto text-xs px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-md text-sky-800 flex items-center gap-1">เปิดหน้าคอมก้อนที่ 2<ArrowRight className="w-3 h-3" /></button>}
+            {onOpenPool2 && <button onClick={() => onOpenPool2()} className="ml-auto text-xs px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-md text-sky-800 flex items-center gap-1">เปิดหน้าคอมก้อนที่ 2<ArrowRight className="w-3 h-3" /></button>}
           </div>
           {p2Saved ? (() => {
             const here = bizEmployees.map((e) => ({ e, p: pool2Of(e) })).filter((x) => x.p);

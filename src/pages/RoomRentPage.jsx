@@ -2,14 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, Trash2, X, Calendar, KeyRound, Check } from 'lucide-react';
 import { dispName, isActive } from '../lib/format.js';
 import { MONTH_NAMES, payMonthLabel, fmtMoney, fmt } from '../lib/payroll.js';
+import { usePayPeriod } from '../lib/period.js';
+import { PeriodPicker } from '../components/PeriodPicker.jsx';
 import { roomTotal, roomUnits, roomRentMapFromPool } from '../lib/pools.js';
 import { FormField, EmptyState, PageHeader } from '../ui/index.jsx';
 
 // ============ ROOM RENT PAGE (ค่าห้องพนักงานจากมิเตอร์) ============
 function RoomRentPage({ businesses, employees, activeBusinessId, ops }) {
-  const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1);
+  const { year, month, setPeriod } = usePayPeriod();
   const [rooms, setRooms] = useState([]);
   const [prevDate, setPrevDate] = useState('');
   const [currDate, setCurrDate] = useState('');
@@ -71,7 +71,6 @@ function RoomRentPage({ businesses, employees, activeBusinessId, ops }) {
     if (ok) { setSavedAt(new Date().toISOString()); setCarried(false); alert('บันทึกค่าห้องแล้ว — ยอดของผู้พักที่ผูกพนักงานไว้ จะไปขึ้นช่องค่าห้องในหน้าเงินเดือนงวดเดียวกันอัตโนมัติ'); }
   };
 
-  const yearOptions = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2];
 
   const cellInput = "w-full px-2 py-1.5 border border-stone-200 rounded text-right focus:outline-none focus:ring-1 focus:ring-emerald-500/40";
 
@@ -82,12 +81,7 @@ function RoomRentPage({ businesses, employees, activeBusinessId, ops }) {
       </PageHeader>
       <div className="p-4 md:p-6 space-y-4">
         <div className="flex flex-wrap items-center gap-3">
-          <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg bg-white">
-            {MONTH_NAMES.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-          </select>
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="px-3 py-2 border border-stone-300 rounded-lg bg-white">
-            {yearOptions.map((y) => <option key={y} value={y}>{y + 543}</option>)}
-          </select>
+          <PeriodPicker year={year} month={month} onChange={setPeriod} />
           <div className="flex items-center gap-1.5 text-sm"><span className="text-stone-500">วันจดมิเตอร์ครั้งก่อน</span><input type="date" value={prevDate} onChange={(e) => setPrevDate(e.target.value)} className="px-2 py-1.5 border border-stone-300 rounded-lg" /></div>
           <div className="flex items-center gap-1.5 text-sm"><span className="text-stone-500">ปัจจุบัน</span><input type="date" value={currDate} onChange={(e) => setCurrDate(e.target.value)} className="px-2 py-1.5 border border-stone-300 rounded-lg" /></div>
           {savedAt && <span className="text-xs text-stone-400">บันทึกล่าสุด {fmt(savedAt)}</span>}
