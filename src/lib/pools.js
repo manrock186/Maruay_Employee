@@ -106,7 +106,24 @@ function advanceMapFromPool(pool) {
   return m;
 }
 
+// ยอดเบิกในเงินเดือนเทียบกับหน้าเบิกเงินงวดนั้น → null = ตรง/คนนี้ไม่มีในหน้าเบิกเงิน · { from, to } = ไม่ตรง
+// รวมทุกรายการชนิด advance (บางคนตั้งชื่อรายการเองในโหมดรายคน)
+const advanceTotal = (items) => Math.round((items || []).filter((i) => i.kind === 'advance').reduce((t, i) => t + (Number(i.amount) || 0), 0) * 100) / 100;
+function advanceDiff(poolAmt, items) {
+  if (!poolAmt) return null;
+  const from = advanceTotal(items);
+  return Math.round(from * 100) === Math.round(Number(poolAmt) * 100) ? null : { from, to: Number(poolAmt) };
+}
+// เติมรายการ 'เบิกล่วงหน้า' ให้ยอดรวมเท่าหน้าเบิกเงิน — ใช้เฉพาะตอนหักขาด · รายการเบิกชื่ออื่นคงไว้
+function fillAdvance(items, poolAmt, label = 'เบิกล่วงหน้า') {
+  const rest = (items || []).filter((i) => !(i.kind === 'advance' && i.label === label));
+  const amount = Math.round((Number(poolAmt) - advanceTotal(rest)) * 100) / 100;
+  return amount > 0 ? [...rest, { kind: 'advance', label, amount }] : items;
+}
+
 export {
+  advanceDiff,
+  fillAdvance,
   commissionPoolValue,
   commissionForEmployee,
   roomTotal,
