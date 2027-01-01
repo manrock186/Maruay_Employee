@@ -10,7 +10,7 @@ import { usePayPeriod } from '../lib/period.js';
 import { PeriodPicker } from '../components/PeriodPicker.jsx';
 import { ssoForPayroll, ssoHint, ssoManaged } from '../lib/socialSecurity.js';
 import { useSso, sso } from '../lib/sso.js';
-import { roomRentMapFromPool, roomFeeDiffers, recurringTaskMapFromPool, missingRecurringTasks, advanceMapFromPool } from '../lib/pools.js';
+import { roomRentMapFromPool, roomFeeDiffers, recurringTaskMapFromPool, missingRecurringTasks, advanceMapFromPool, advanceDiff, fillAdvance } from '../lib/pools.js';
 import { commissionEntryTotal } from '../lib/commission.js';
 import { printPayslip, printPayslips, printPayrollRegister } from '../lib/print.js';
 import { isProbationPeriod, probationCycle, effectiveBaseSalary, daysInMonth, prorationFactor, payrollBaseSalary } from '../lib/probation.js';
@@ -219,6 +219,11 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
     const p = payrollByEmp[e.id];
     return p && p.status !== 'finalized' && roomFeeDiffers(roomRentMap[e.id], p.roomFee);
   }).length, [allEmployees, payrollByEmp, roomRentMap]);
+  // โหมด "รายคน": นับคนที่ยอดเบิกในเงินเดือนไม่ตรงกับหน้าเบิกเงินงวดนี้
+  const listAdvanceMismatch = useMemo(() => allEmployees.filter((e) => {
+    const p = payrollByEmp[e.id];
+    return p && advanceDiff(advanceMap[e.id], itemsByPayroll[p.id]);
+  }).length, [allEmployees, payrollByEmp, itemsByPayroll, advanceMap]);
 
   const bizName = businesses.find((b) => b.id === activeBusinessId)?.name;
   const business = businesses.find((b) => b.id === activeBusinessId);
@@ -357,6 +362,12 @@ function PayrollPage({ businesses, positions, employees, activeBusinessId, canRe
             {listRoomMismatch > 0 && (
               <div className="flex items-center justify-between gap-3 flex-wrap bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-sm text-amber-900">
                 <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4" />ค่าห้องของ {listRoomMismatch} คนไม่ตรงกับหน้าค่าห้องงวดนี้ — อัปเดตทีเดียวทั้งหมดได้ที่โหมดกรอกเร็ว</span>
+                <button onClick={() => setMode('quick')} className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-lg text-xs font-medium">ไปโหมดกรอกเร็ว</button>
+              </div>
+            )}
+            {listAdvanceMismatch > 0 && (
+              <div className="flex items-center justify-between gap-3 flex-wrap bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-sm text-amber-900">
+                <span className="flex items-center gap-1.5"><Wallet className="w-4 h-4" />ยอดเบิกของ {listAdvanceMismatch} คนไม่ตรงกับหน้าเบิกเงินงวดนี้ — ดูและใส่ให้ได้ที่โหมดกรอกเร็ว</span>
                 <button onClick={() => setMode('quick')} className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-lg text-xs font-medium">ไปโหมดกรอกเร็ว</button>
               </div>
             )}
@@ -1014,6 +1025,33 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
     await saveAll({ drafts: nextDrafts, touched: nextTouched });
   };
 
+  // ---- ยอดเบิกไม่ตรงกับหน้าเบิกเงิน ----
+  // ยอดเบิกเติมให้เฉพาะตอนสร้างแถวใหม่ · เบิกหลังสร้างแถวแล้วไม่ตามมา (เกิดจริง ธ.ค. 69: แถวสร้าง 1 ธ.ค. เบิก 25 ธ.ค. → ไม่ถูกหัก)
+  // เทียบกับค่าที่บันทึกแล้ว ไม่ใช่ที่กำลังพิมพ์ — กล่องจะได้ไม่เด้งขึ้นลงระหว่างกรอกช่อง "เบิก"
+  // short = หักขาด กดใส่ให้ได้ · other = หักเกิน (อาจตั้งใจเพิ่มเอง) หรือปิดงวดแล้ว → บอกอย่างเดียว ไม่แก้ให้
+  const advanceMismatch = useMemo(() => {
+    const short = [], other = [];
+    eligible.forEach((emp) => {
+      const p = payrollByEmp[emp.id]; if (!p) return;
+      const diff = advanceDiff(advanceMap?.[emp.id], itemsByPayroll[p.id]); if (!diff) return;
+      const locked = p.status === 'finalized';
+      (!locked && diff.from < diff.to ? short : other).push({ emp, ...diff, locked });
+    });
+    return { short, other };
+  }, [eligible, payrollByEmp, itemsByPayroll, advanceMap]);
+  const applyAdvanceMismatch = async () => {
+    if (!advanceMismatch.short.length || saving) return;
+    const ids = new Set(advanceMismatch.short.map(({ emp }) => emp.id));
+    const pendingOther = [...touched].filter((id) => !ids.has(id)).length;
+    if (pendingOther > 0 && !confirm(`มีข้อมูลที่แก้ค้างไว้ยังไม่บันทึกอีก ${pendingOther} คน\n\nจะบันทึกยอดเบิก ${ids.size} คน พร้อมกับที่แก้ค้างไว้เลยไหม?`)) return;
+    const nextDrafts = { ...drafts };
+    advanceMismatch.short.forEach(({ emp, to }) => { if (nextDrafts[emp.id]) nextDrafts[emp.id] = { ...nextDrafts[emp.id], items: fillAdvance(nextDrafts[emp.id].items, to) }; });
+    const nextTouched = new Set(touched); ids.forEach((id) => nextTouched.add(id));
+    setDrafts(nextDrafts);
+    setTouched(nextTouched);
+    await saveAll({ drafts: nextDrafts, touched: nextTouched });
+  };
+
   // ---- จัดกลุ่มตามแผนก (แผนกมาจากตำแหน่ง · ลำดับแผนก + ลำดับคน มาจาก display_order ที่ผู้ใช้ลากจัดเอง) ----
   const groups = useMemo(() => {
     const map = new Map();
@@ -1229,6 +1267,18 @@ function PayrollQuickEntry({ bizEmployees, guestIds = new Set(), homeOf = () => 
               ))}
             </div>
             {roomMismatch.open.length > 0 && <button onClick={applyRoomMismatch} disabled={saving} className="mt-3 w-full md:w-auto min-h-[48px] px-4 bg-emerald-900 disabled:opacity-60 text-white rounded-lg text-sm font-semibold">{saving ? 'กำลังบันทึก...' : `อัปเดตค่าห้อง ${roomMismatch.open.length} คน`}</button>}
+          </StackSection>
+        )}
+        {(advanceMismatch.short.length > 0 || advanceMismatch.other.length > 0) && (
+          <StackSection icon={Wallet} tone="soon" title="ยอดเบิกไม่ตรง" chips={<StatusChip tone="soon">{advanceMismatch.short.length + advanceMismatch.other.length} คน</StatusChip>}>
+            <p className="text-sm text-stone-700">ในเงินเดือน → ในหน้าเบิกเงินงวดนี้</p>
+            <div className="divide-y divide-stone-200">
+              {[...advanceMismatch.short, ...advanceMismatch.other].map(({ emp, from, to, locked }) => (
+                <div key={emp.id} className="py-2 text-sm"><div className="flex items-center justify-between gap-3"><span className="font-medium text-stone-800">{dispName(emp)}</span><span className="tabular-nums text-stone-600">{fmtMoney(from)} → <b className="text-stone-900">{fmtMoney(to)}</b></span></div>
+                  {locked ? <div className="text-xs text-stone-600">ปิดงวดแล้ว แก้ที่ "รายคน" กด "แก้ไขงวดนี้"</div> : from > to && <div className="text-xs text-stone-600">หักมากกว่าหน้าเบิกเงิน ตรวจแล้วแก้เองที่ช่องเบิก</div>}</div>
+              ))}
+            </div>
+            {advanceMismatch.short.length > 0 && <button onClick={applyAdvanceMismatch} disabled={saving} className="mt-3 w-full md:w-auto min-h-[48px] px-4 bg-emerald-900 disabled:opacity-60 text-white rounded-lg text-sm font-semibold">{saving ? 'กำลังบันทึก...' : `ใส่ยอดเบิกให้ ${advanceMismatch.short.length} คน`}</button>}
           </StackSection>
         )}
         {(missingRecurring.open.length > 0 || missingRecurring.locked.length > 0) && (
