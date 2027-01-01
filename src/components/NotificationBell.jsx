@@ -20,6 +20,7 @@ const NOTI_META = {
   expense_pending:    { icon: Receipt, color: 'text-amber-600 bg-amber-100' },
   expense_approved:   { icon: CheckCircle2, color: 'text-emerald-600 bg-emerald-100' },
   expense_rejected:   { icon: X, color: 'text-rose-600 bg-rose-100' },
+  loyverse_profit_failed: { icon: Wallet, color: 'text-rose-600 bg-rose-100' },
   form_reminder:      { icon: ClipboardList, color: 'text-sky-700 bg-sky-100' },
   form_overdue:       { icon: ClipboardX, color: 'text-rose-600 bg-rose-100' },
   form_missing:       { icon: ClipboardList, color: 'text-amber-600 bg-amber-100' },

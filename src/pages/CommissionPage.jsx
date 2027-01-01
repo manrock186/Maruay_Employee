@@ -5,7 +5,7 @@ import { NO_DEPT, employeeDepartment } from '../lib/order.js';
 import { MONTH_NAMES, payMonthLabel, fmtMoney, fmt, holidayBalance } from '../lib/payroll.js';
 import { usePayPeriod } from '../lib/period.js';
 import { PeriodPicker } from '../components/PeriodPicker.jsx';
-import { parseLoyverseText, computeCommission } from '../lib/commission.js';
+import { parseLoyverseText, computeCommission, LOYVERSE_BUSINESS_ID } from '../lib/commission.js';
 import { normalizeFields, numericSummary, latestNumericSummary, isLedgerTable, isSubmitted, editedAfterSubmit, periodKey, periodLabel } from '../lib/dataForms.js';
 import { AnswersView, groupTone } from '../components/DataFormFields.jsx';
 import { UtilityPanel } from '../components/UtilityPanel.jsx';
@@ -173,17 +173,38 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
     if (res) setPosSavedAt(new Date().toISOString());
   };
   // ---- นำเข้าไฟล์ Loyverse ----
+  // r = ผลจาก parseLoyverseText หรือจาก Loyverse โดยตรง (รูปเดียวกัน)
+  const applyResult = (r, meta) => {
+    const info = { ...meta, importedAt: new Date().toISOString(), rows: r.items.length, qty: r.totals.qty, net: r.totals.net, cost: r.totals.cost, profit: r.totals.profit,
+      excluded: (r.excluded || []).map((it) => ({ name: it.name, profit: it.profit })), excludedProfit: r.excludedTotals?.profit || 0 };
+    setPosItems(r.items); setPosImport(info); setPosProfit(r.totals.profit);
+    setShowItems(false); setPasteOpen(false); setPasteText('');
+    savePos({ posProfit: r.totals.profit, posItems: r.items, posImport: info });
+  };
   const applyImport = (text, fileName) => {
     const r = parseLoyverseText(text);
     if (r.error) { alert(r.error); return false; }
-    setPosItems(r.items);
-    setPosImport({ fileName: fileName || 'วางจาก Excel', importedAt: new Date().toISOString(), rows: r.items.length, qty: r.totals.qty, net: r.totals.net, cost: r.totals.cost, profit: r.totals.profit,
-      excluded: (r.excluded || []).map((it) => ({ name: it.name, profit: it.profit })), excludedProfit: r.excludedTotals?.profit || 0 });
-    setPosProfit(r.totals.profit);
-    setShowItems(false); setPasteOpen(false); setPasteText('');
-    savePos({ posProfit: r.totals.profit, posItems: r.items, posImport: { fileName: fileName || 'วางจาก Excel', importedAt: new Date().toISOString(), rows: r.items.length, qty: r.totals.qty, net: r.totals.net, cost: r.totals.cost, profit: r.totals.profit,
-      excluded: (r.excluded || []).map((it) => ({ name: it.name, profit: it.profit })), excludedProfit: r.excludedTotals?.profit || 0 } });
+    applyResult(r, { fileName: fileName || 'วางจาก Excel' });
     return true;
+  };
+  // ---- ดึงจาก Loyverse โดยตรง ---- (เปลี่ยนเดือน/ธุรกิจระหว่างรอ = ทิ้งผล ไม่ลงผิดงวด)
+  const [pulling, setPulling] = useState(false);
+  const pageKey = `${activeBusinessId}@${year}-${month}`;
+  const pageKeyRef = useRef(pageKey);
+  useEffect(() => { pageKeyRef.current = pageKey; return () => { pageKeyRef.current = ''; }; }, [pageKey]);
+  const pullLoyverse = async () => {
+    const key = pageKey;
+    setPulling(true);
+    let res;
+    try { res = await ops.loyverseProfit(year, month); } catch { res = { error: 'ติดต่อ Loyverse ไม่ได้ ลองใหม่อีกครั้ง' }; } finally { setPulling(false); }
+    if (pageKeyRef.current !== key) return;
+    if (res.error) { alert(`ดึงจาก Loyverse ไม่สำเร็จ: ${res.error}`); return; }
+    const r = res.data;
+    const label = `${MONTH_NAMES[month - 1]} ${year + 543}`;
+    if (!r.items?.length) { alert(`ไม่พบยอดขายของ ${label} ใน Loyverse`); return; }
+    const old = Number(posProfit) || 0;
+    if (old && old !== r.totals.profit && !window.confirm(`กำไร ${label} จะเปลี่ยนจาก ${fmtMoney(old)} เป็น ${fmtMoney(r.totals.profit)} บาท${savedAt ? '\n\nงวดนี้บันทึกคอมแล้ว — ถ้าจ่ายไปแล้วให้กดยกเลิก' : ''}\n\nใช้ยอดใหม่?`)) return;
+    applyResult(r, { source: 'loyverse-api', fileName: 'ดึงจาก Loyverse', lastAt: r.lastAt || null });
   };
   const onFile = async (e) => {
     const f = e.target.files?.[0]; if (!f) return;
@@ -417,10 +438,14 @@ function CommissionPage({ businesses, employees, positions, activeBusinessId, da
           <div className="flex items-center gap-2 flex-wrap"><Banknote className="w-4 h-4 text-emerald-700" /><h3 className="text-sm font-medium text-stone-800">ก้อนที่ 1 — กำไรจากยอดขาย POS (Loyverse)</h3></div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {activeBusinessId === LOYVERSE_BUSINESS_ID && (
+              <button onClick={pullLoyverse} disabled={pulling || loading || saving} className="flex items-center gap-1.5 px-3 py-2 bg-emerald-900 hover:bg-emerald-800 disabled:opacity-50 text-white rounded-lg text-sm font-medium"><RefreshCw className={`w-4 h-4 ${pulling ? 'animate-spin' : ''}`} />{pulling ? 'กำลังดึง...' : 'ดึงจาก Loyverse'}</button>
+            )}
             <button onClick={() => fileRef.current?.click()} className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 rounded-lg text-sm font-medium"><Upload className="w-4 h-4" />นำเข้าไฟล์จาก Loyverse (.csv)</button>
             <input ref={fileRef} type="file" accept=".csv,.txt,text/csv,text/plain" onChange={onFile} className="hidden" />
             <button onClick={() => setPasteOpen((v) => !v)} className="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-stone-50 border border-stone-300 text-stone-700 rounded-lg text-sm font-medium"><ClipboardPaste className="w-4 h-4" />วางข้อมูลจาก Excel</button>
-            <span className="text-xs text-stone-400">Loyverse → รายงาน "ยอดขายตามสินค้า" → Export CSV · หรือ copy ตารางจาก Excel (ต้องมีหัวคอลัมน์ Gross profit)</span>
+            {activeBusinessId === LOYVERSE_BUSINESS_ID && <span className="basis-full text-xs text-stone-600">ยอดเข้าเองทุกวันสุดท้ายของเดือน 18:00 น. · กดดึงเองได้ทุกเมื่อ · ไม่รวม "รายวัน"</span>}
+            <span className="text-xs text-stone-400">สำรอง: Loyverse → รายงาน "ยอดขายตามสินค้า" → Export CSV · หรือ copy ตารางจาก Excel (ต้องมีหัวคอลัมน์ Gross profit)</span>
           </div>
           {pasteOpen && (
             <div className="space-y-2">

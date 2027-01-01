@@ -15,6 +15,8 @@ const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 // หัวคอลัมน์รองรับทั้งอังกฤษ/ไทย — ใช้แค่ ชื่อสินค้า / จำนวน / ยอดขายสุทธิ / ต้นทุน / กำไรขั้นต้น
 // รายการที่ไม่เอามาคิดคอม (user กำหนด): ชื่อสินค้า/หมวดที่มีคำว่า "รายวัน" — ตัดออกก่อนรวมกำไร แต่เก็บไว้โชว์ว่าตัดอะไรไป
 const EXCLUDE_KEYWORDS = ['รายวัน'];
+// ธุรกิจที่ผูกกับบัญชี Loyverse (ตลาดมารวยปิ่นเกล้า) — ต้องตรงกับ edge function loyverse-profit
+const LOYVERSE_BUSINESS_ID = 'fa96ec25-ec1c-4901-b887-19c3d02de75d';
 const isExcludedItem = (name, category) => EXCLUDE_KEYWORDS.some((k) => String(name || '').includes(k) || String(category || '').includes(k));
 
 const HEADER_KEYS = {
@@ -143,6 +145,7 @@ function commissionEntryTotal(e) {
 export {
   COMM_DAYS,
   EXCLUDE_KEYWORDS,
+  LOYVERSE_BUSINESS_ID,
   parseNumber,
   parseLoyverseText,
   computeCommission,

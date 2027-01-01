@@ -7,6 +7,7 @@ import { MONTH_NAMES, fmtMoney } from './lib/payroll.js';
 import { sortByOrder, orderRowsToMap, applySubsetOrder, allDepartments, stripEmployeePay, stripPositionPay } from './lib/order.js';
 import { splitRecurringPay, mergeRecurringPay } from './lib/pools.js';
 import { formDuePeriod } from './lib/dataForms.js';
+import { LOYVERSE_BUSINESS_ID } from './lib/commission.js';
 import { LoadingScreen, PageLoading } from './ui/index.jsx';
 import { EMPLOYEE_LITE_COLUMNS, fillMissing } from './lib/employeeColumns.js';
 import { docAlerts } from './lib/employeeDocs.js';
@@ -434,6 +435,7 @@ export default function App() {
     else if (n.type === 'payroll_incomplete' || n.type === 'pending_raise') { if (n.businessId) changeBusiness(n.businessId); setView(n.type === 'payroll_incomplete' ? 'payroll' : 'employees'); }
     else if (n.type === 'permit_expiry' || n.type === 'passport_expiry' || n.type === 'idcard_expiry' || n.type === 'homecard_expiry' || n.type === 'pinkcard_expiry' || n.type === 'otherdoc_expiry' || n.type === 'birthday' || n.type === 'vacancy') { if (n.businessId) changeBusiness(n.businessId); setView('employees'); }
     else if (n.type === 'recurring_task_short') { if (n.businessId) changeBusiness(n.businessId); setView('recurringtasks'); }
+    else if (n.type === 'loyverse_profit_failed') { changeBusiness(LOYVERSE_BUSINESS_ID); setView('commission'); }
     else if (n.type === 'form_reminder' || n.type === 'form_overdue' || n.type === 'form_missing') setView(n.userId ? 'myforms' : 'dataforms');
     else { if (n.businessId) changeBusiness(n.businessId); setView('positions'); }
   };
@@ -957,6 +959,16 @@ export default function App() {
       }
       if (!data?.ok) return { error: data?.error || 'ดึงข้อมูลไม่สำเร็จ' };
       return { feed: data.feed };
+    },
+    // กำไร POS ของเดือนจาก Loyverse (edge function loyverse-profit) — คืน { data } รูปเดียวกับ parseLoyverseText หรือ { error }
+    loyverseProfit: async (year, month) => {
+      const { data, error } = await supabase.functions.invoke('loyverse-profit', { body: { action: 'preview', year, month } });
+      if (error) {
+        let msg = 'ติดต่อ Loyverse ไม่ได้ ลองใหม่อีกครั้ง';
+        try { const j = await error.context?.json?.(); if (j?.error) msg = j.error; } catch { /* ใช้ข้อความเดิม */ }
+        return { error: msg };
+      }
+      return data?.ok ? { data } : { error: data?.error || 'ดึงข้อมูลไม่สำเร็จ' };
     },
     // คอมก้อนที่ 2 (รายได้ค่าเช่า/ร้านค้า) — ข้ามธุรกิจ คีย์ด้วยงวด · config แถวเดียว (id=1)
     // RLS: อ่าน = เจ้าของ/คนมีสิทธิ์เงินเดือน · แก้ตั้งค่า = เจ้าของ · บันทึกงวด = เจ้าของ/คนมีสิทธิ์เงินเดือน
